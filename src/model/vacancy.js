@@ -12,7 +12,7 @@ function removeAtom(md, k) {
   { const m2 = new Float64Array(n - 1); m2.set(md.mass.subarray(0, k)); m2.set(md.mass.subarray(k + 1), k); md.mass = m2; }
   md.n = n - 1;
 }
-function quench(md, { fixed = null, maxSteps = 4000, ftol = 1e-4, dt = 0.2 } = {}) {
+export function quench(md, { fixed = null, maxSteps = 4000, ftol = 1e-4, dt = 0.2 } = {}) {
   md.v.fill(0);
   for (let it = 0; it < maxSteps; it++) {
     md.step(dt);

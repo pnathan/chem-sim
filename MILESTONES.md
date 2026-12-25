@@ -142,3 +142,9 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
   measured (-36 %). FAILS the +/-10 % target. The potential is fine for static properties, wrong for melting. Other elements of this table are NOT yet tested for melting.
 - Candidate replacements/additions from the NIST repository (not yet tried): Cu-Zn Clement & Auger 2022 (EAM setfl, alpha brass), Fe-C Hepburn & Ackland 2008 (EAM Finnis-Sinclair),
   Sn Ko 2018 / Pb-Sn Etesami 2018 / Ag-Cu-Sn Ko 2021 (MEAM: needs a new engine), Mg/Zn MEAM (Lee group).
+
+### Alpha brass from the Clement & Auger (2022) Cu-Zn EAM (NIST)  -- M4
+- src/data/eam/CuZn_Clement2022.eam.alloy.gz; src/model/alloyLattice.js (random substitutional alloy, relaxed); tests/brass.test.mjs.
+- Lattice constant vs Zn content (random alloy, 256 atoms): Cu 3.6345 A (+0.55 % vs 3.615), Cu-20Zn 3.6728 (+0.17 %), Cu-30Zn 3.6894 (-0.09 % vs recalled 3.6927). The size effect of Zn
+  arises from the potential, not from a rule. Consistency check only (the authors likely targeted it); melting and mixing enthalpy NOT yet checked.
+- The file's header gives Zn as 'fcc' with lattice constant 0; Zn alone (hcp) is not modelled by this engine; only dilute-to-30 % substitutional alpha brass is.
