@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { latticeBlock, unitCell, wtPctToAtPctC, nearestNeighbourDistance } from '../model/lattice.js';
 import { mulberry32 } from './bench.js';
+import { hardSphereLiquid } from '../model/liquidStructure.js';
 
 // Lattice constants (pm). alpha-Fe 286.65 at 298 K [R2]; gamma-Fe ~364 near 900 C, approximate [R10].
 const A = { bcc: 286.65, fcc: 364.7, liquid: 372 }; // liquid: disordered, spacing set larger than gamma (approximate)
@@ -40,10 +41,26 @@ export function createAtomsView(canvas) {
     const structure = kind === 'liquid' ? 'fcc' : kind;
     const a = A[kind];
     const rFe = DRAW_FRACTION * nearestNeighbourDistance(structure, a);
-    const { positions, count } = latticeBlock(structure, a, NCELLS);
+    let positions, count;
+    if (kind === 'liquid') {
+      // Hard-sphere liquid (src/model/liquidStructure.js): no lattice, packing about 0.45.
+      // Sphere diameter = fcc nearest-neighbour distance at 364.7 pm. In this finite box the random
+      // sequential addition reaches packing about 0.41, within the liquid-metal range (about 0.45).
+      const L = NCELLS * a, d = nearestNeighbourDistance('fcc', 364.7);
+      const liq = hardSphereLiquid({ n: 150, d, L, seed: 11 });
+      positions = new Float32Array(liq.count * 3);
+      for (let i = 0; i < liq.count; i++) {
+        positions[3 * i] = liq.positions[3 * i] - L / 2;
+        positions[3 * i + 1] = liq.positions[3 * i + 1] - L / 2;
+        positions[3 * i + 2] = liq.positions[3 * i + 2] - L / 2;
+      }
+      count = liq.count;
+    } else {
+      ({ positions, count } = latticeBlock(structure, a, NCELLS));
+    }
     const feMesh = new THREE.InstancedMesh(sphereGeo, feMat, count);
     const rnd = mulberry32(7);
-    const jitter = kind === 'liquid' ? 0.18 * a : 0;
+    const jitter = 0;
     const m = new THREE.Matrix4();
     for (let i = 0; i < count; i++) {
       const jx = jitter ? (rnd() - 0.5) * jitter : 0;

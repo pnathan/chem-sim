@@ -5,18 +5,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from '../../vendor/three/OrbitControls.js';
 import { chargeColor, smoothstep } from './color.js';
+import { mulberry32 } from '../util/rng.js';
 
-// Small deterministic PRNG (mulberry32) so the charge layout is reproducible.
-export function mulberry32(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+export { mulberry32 } from '../util/rng.js';
 
 const N_PARTICLES = 900;
 const CRUCIBLE_R = 0.085;   // m, inner radius of crucible
