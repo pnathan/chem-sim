@@ -159,3 +159,16 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
 | Fe bcc, Mendelev 2003 #5 | 1800, 1900 K | 2000, 2100 K | 1900-2000 K | 1811 K | +7.7 % |
 | Cu, Morse (pair) | 1100-2150 K | 2400 K+ | 2150-2400 K | 1358 K | +67 % (FAILS) |
 - Static checks of Al (Mendelev) and Fe (#5) in tests/mendelev.test.mjs. Caveat for steels: these Fe potentials are bcc-only models; neither describes the bcc-fcc (ferrite-austenite) transformation, and magnetism is absent.
+
+### Carbon in iron from the atoms: Hepburn & Ackland (2008) Fe-C EAM/FS (NIST)  -- M4
+- src/data/eam/FeC_HepburnAckland2008.eam.fs.gz; src/model/interstitial.js (FIRE minimiser, stress-driven box relaxation, Zener-ordered carbon); tests/feCatomic.test.mjs.
+- Engine additions: Finnis-Sinclair density tables, per-axis stress, atom insertion.
+- Pure Fe of this potential: a 2.855 A, Ecoh 4.01 eV (-6 % vs 4.28), B 178 GPa (+6 %), C' 49.2 GPa (+2 %).
+- HELD OUT, martensite tetragonality: carbon placed randomly (min C-C 3.5 A) on one octahedral sublattice, atoms and cell relaxed (all converged, stress < 1e-4 eV/A^3):
+  slope of (c/a - 1) per wt% C = 0.0459 (5 arrangements x 4 concentrations, 0.34-1.3 wt%) vs Kurdjumov-Kaminsky 0.045 (+2 %); the automated test (3 arrangements x 3 concentrations) gives 0.048 (+7 %).
+  Individual points scatter -3 % to +16 % depending on arrangement. The potential was fitted to first-principles defect energies, not to martensite.
+- HELD OUT, FAILS: carbon migration barrier (oct to oct through the tetrahedral site) 0.68 eV vs 0.83-0.87 eV measured (recalled): -20 %. Recorded as todo.
+- RISK: the file's density-table convention. With the LAMMPS convention (used) the barrier is 0.68 eV and carbon adds little density to iron (1.8 vs 200); with the transposed reading it is 0.29 eV.
+  The convention was chosen from the LAMMPS source (as recalled) and that physical argument, NOT from the barrier, but the choice is not independently verified.
+- Debugging record: a first relaxation by damped dynamics at 2 fs did not converge (residual forces 4-6 eV/A) and its c/a values were noise; replaced by FIRE plus a stiffness-matrix box step.
+- NOT yet modelled: ferrite-austenite transformation (bcc only), carbon solubility, cementite formation, the Fe-C liquid.
