@@ -10,6 +10,9 @@ import { SYSTEMS } from '../data/systems.js';
 import { ELEMENTS } from '../data/elements.js';
 import { CUZN } from '../data/cuZnLiquidus.js';
 import { CUSN } from '../data/cuSnLiquidus.js';
+import { enthalpyFromT as feEnthalpy, temperatureFromEnthalpy as feTemperature } from './furnace.js';
+import { solidusT, liquidusT } from './feC.js';
+import { IRON } from '../data/elements.js';
 
 const SIGMA = 5.670374419e-8;
 
@@ -81,6 +84,15 @@ export function pureMaterial(symbol) {
     cpLiquid_kJkgK: { [symbol]: cpL / M },
     latent_kJkg: { [symbol]: d.dH * 1000 / M },
     status: d.cpL === null ? `${d.status}; liquid cp assumed 3.8 R` : d.status,
+  };
+}
+
+// Fe-C: delegates to the furnace model (physics solid heat capacity, Fe-C liquidus/solidus). Composition x is wt% C.
+export function feCMaterial() {
+  return {
+    name: 'Fe-C (steel and cast iron, 0-6.67 wt% C)',
+    kind: 'feC',
+    status: 'solid cp from the Debye+electronic+magnetic model (2-5 % low vs JANAF/Desai, known); Fe-C boundaries linearized except A3 (Andrews form)',
   };
 }
 
@@ -165,6 +177,7 @@ function breakpoints(mat, x) {
 function hSolid(mat, TC, x) { return cpSolid(mat, x) * (TC - 25); }
 
 export function enthalpyFromT(mat, TC, x) {
+  if (mat.kind === 'feC') return feEnthalpy(TC, x);
   const { Ts, TL } = breakpoints(mat, x);
   const H1 = hSolid(mat, Ts, x), L = latent(mat, x);
   if (TC <= Ts) return hSolid(mat, TC, x);
@@ -173,6 +186,7 @@ export function enthalpyFromT(mat, TC, x) {
 }
 
 export function temperatureFromEnthalpy(mat, H, x) {
+  if (mat.kind === 'feC') return feTemperature(H, x);
   const { Ts, TL } = breakpoints(mat, x);
   const H1 = hSolid(mat, Ts, x), L = latent(mat, x);
   if (H <= H1) return 25 + H / cpSolid(mat, x);
@@ -195,6 +209,11 @@ export const DEFAULTS_SNPB = { chargeMass_kg: 0.5, area_m2: 0.01, emissivity: 0.
 // Liquid fraction from enthalpy. On the latent plateau, temperature alone does not fix the liquid
 // fraction; the enthalpy does (linear in H across the latent heat, as in enthalpyFromT).
 export function liquidFractionFromEnthalpy(mat, H, x) {
+  if (mat.kind === 'feC') {
+    // Same window logic as furnace.js: linear in enthalpy across the latent heat, starting at the solidus.
+    const H1 = feEnthalpy(solidusT(x), x), L = IRON.latentFusion_kJkg;
+    return H <= H1 ? 0 : H >= H1 + L ? 1 : (H - H1) / L;
+  }
   const { Ts, TL } = breakpoints(mat, x);
   const H1 = hSolid(mat, Ts, x), L = latent(mat, x);
   // At the eutectic composition Ts === TL: the melt is isothermal, and the enthalpy still gives a

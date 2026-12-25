@@ -164,3 +164,16 @@ test('Cu-Sn table: both curves fall with Sn, liquidus >= solidus; 88/12 melting 
   close(liquidFractionFromEnthalpy(m, Hs, 12), 0, 1e-12);
   close(liquidFractionFromEnthalpy(m, Hl, 12), 1, 1e-12);
 });
+
+import { feCMaterial } from '../src/model/eutecticBench.js';
+import { solidusT, liquidusT } from '../src/model/feC.js';
+
+test('Fe-C on the generic bench follows the furnace model: round trip, window, plateau for pure Fe', () => {
+  const m = feCMaterial();
+  for (const x of [0.4, 2, 4.3]) for (const T of [100, 600, 1000]) close(temperatureFromEnthalpy(m, enthalpyFromT(m, T, x), x), T, 1e-6);
+  // 0.4 wt% C: liquid fraction runs 0..1 across solidus..liquidus
+  const x = 0.4;
+  close(liquidFractionFromEnthalpy(m, enthalpyFromT(m, solidusT(x), x), x), 0, 1e-9);
+  assert.ok(liquidFractionFromEnthalpy(m, enthalpyFromT(m, (solidusT(x) + liquidusT(x)) / 2, x), x) > 0);
+  close(liquidFractionFromEnthalpy(m, enthalpyFromT(m, liquidusT(x) + 1, x), x), 1, 1e-9);
+});

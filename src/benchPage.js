@@ -1,12 +1,14 @@
 // Generic metal bench page: pure metals, Sn-Pb and Al-Si from src/model/eutecticBench.js.
 import {
-  SNPB_MATERIAL, ALSI_MATERIAL, pureMaterial, PURE_SYMBOLS, cuZnMaterial, cuSnMaterial,
+  SNPB_MATERIAL, ALSI_MATERIAL, pureMaterial, PURE_SYMBOLS, cuZnMaterial, cuSnMaterial, feCMaterial,
   enthalpyFromT, temperatureFromEnthalpy, step, DEFAULTS_SNPB, liquidFractionFromEnthalpy,
 } from './model/eutecticBench.js';
 import { SYSTEMS } from './data/systems.js';
 import { ELEMENTS } from './data/elements.js';
 import { createAtomsView } from './render/atomsView.js';
 import { createMicroView, grainCountFromRate } from './render/microView.js';
+import { latticeAt } from './model/materialState.js';
+import { solidusT, liquidusT } from './model/feC.js';
 
 const $ = (id) => document.getElementById(id);
 const MATERIALS = {};
@@ -14,6 +16,7 @@ for (const s of PURE_SYMBOLS) MATERIALS[s] = { mat: pureMaterial(s), x0: 0, allo
 MATERIALS['Sn-Pb'] = { mat: SNPB_MATERIAL, x0: 61.9, alloy: true, unit: 'wt% Sn' };
 MATERIALS['Al-Si'] = { mat: ALSI_MATERIAL, x0: 12.6, alloy: true, unit: 'wt% Si', xMax: 30 };
 MATERIALS['Cu-Zn'] = { mat: cuZnMaterial(), x0: 30, alloy: true, unit: 'wt% Zn', xMax: 37 };
+MATERIALS['Fe-C'] = { mat: feCMaterial(), x0: 0.4, alloy: true, unit: 'wt% C', xMax: 6.67 };
 MATERIALS['Cu-Sn'] = { mat: cuSnMaterial(), x0: 10, alloy: true, unit: 'wt% Sn', xMax: 14.3 };
 
 const sel = $('mat');
@@ -28,7 +31,14 @@ const micro = createMicroView($('micro'));
 
 // Structure shown for the charge: the element's own lattice (cubic only), or the matrix element for alloys.
 const CUBIC = { bcc: 'bcc', fcc: 'fcc', diamond: 'diamond' };
-function drawnStructure(c, xx) {
+function drawnStructure(c, xx, TC) {
+  if (c.mat.kind === 'feC') {
+    const lat = latticeAt(xx, TC);
+    if (lat === 'bcc') return { sym: 'Fe (alpha/delta)', structure: 'bcc', a: ELEMENTS.Fe.a_pm, drawable: true };
+    if (lat === 'fcc') return { sym: 'Fe (gamma)', structure: 'fcc', a: 364.7, drawable: true };
+    if (lat === 'liquid') return { sym: 'Fe', structure: 'fcc', a: 364.7, drawable: true };  // spacing for the hard-sphere liquid
+    return { sym: lat === 'cementite' ? 'Fe3C' : 'Fe', structure: null, a: 0, drawable: false };
+  }
   const sym = c.mat.kind === 'pure' ? c.mat.element : c.mat.kind === 'tabulated' ? c.mat.A : (xx <= SYSTEMS[c.mat.system].eutectic.xE ? SYSTEMS[c.mat.system].A : SYSTEMS[c.mat.system].B);
   const el = ELEMENTS[sym];
   const st = CUBIC[el.rtStructure] ?? null;
@@ -45,6 +55,7 @@ function coolingRate() {
 function topC(m, xx) {
   if (m.kind === 'pure') return m.TmC + 150;
   if (m.kind === 'tabulated') return m.table[0][1] + 100;
+  if (m.kind === 'feC') return 1700;
   const sys = SYSTEMS[m.system];
   return Math.max(sys.eutectic.TmA, sys.eutectic.TmB) + 100;
 }
@@ -78,6 +89,8 @@ function load() {
     rows.push(['Density (298 K)', `${el.density_kgm3} kg/m3`], ['Melting point', `${mat.TmC.toFixed(1)} C`],
       ['Cp solid', `${(mat.cpSolid_kJkgK[mat.element] * 1000).toFixed(0)} J/(kg K)`],
       ['Latent heat', `${mat.latent_kJkg[mat.element].toFixed(0)} kJ/kg`], ['Structure', el.rtStructure]);
+  } else if (mat.kind === 'feC') {
+    rows.push(['Liquidus', `${liquidusT(x).toFixed(0)} C`], ['Solidus', `${solidusT(x).toFixed(0)} C`], ['Components', 'Fe - C'], ['Full model', '<a href="./index.html?C=' + x + '" style="color:#7fb8ff">furnace page</a>']);
   } else if (mat.kind === 'tabulated') {
     rows.push(['Liquidus', `${interpRow(mat, x, 1).toFixed(0)} C`], ['Solidus', `${interpRow(mat, x, 2).toFixed(0)} C`], ['Components', `${mat.A} - ${mat.B}`]);
   } else {
@@ -109,6 +122,7 @@ function draw() {
   // reference line at the melting point or eutectic
   const refs = cur.mat.kind === 'pure' ? [[cur.mat.TmC, 'melting point']]
     : cur.mat.kind === 'tabulated' ? [[interpRow(cur.mat, x, 1), 'liquidus'], [interpRow(cur.mat, x, 2), 'solidus']]
+    : cur.mat.kind === 'feC' ? [[liquidusT(x), 'liquidus'], [solidusT(x), 'solidus']]
     : [[SYSTEMS[cur.mat.system].eutectic.TE, 'eutectic']];
   for (const [ref, lab] of refs) {
     ctx.strokeStyle = 'rgba(111,179,255,0.6)'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(pad, py(ref)); ctx.lineTo(w - 12, py(ref)); ctx.stroke(); ctx.setLineDash([]);
@@ -131,7 +145,7 @@ function frame(now) {
   $('reg').textContent = liq <= 0 ? 'solid' : liq >= 1 ? 'liquid' : 'melting / solidifying';
   $('t').textContent = `${Math.floor(state.t / 60)}:${String(Math.floor(state.t % 60)).padStart(2, '0')}`;
   draw();
-  const ds = drawnStructure(cur, x);
+  const ds = drawnStructure(cur, x, T);
   const isLiquid = liq >= 0.5;
   if (ds.drawable) {
     atoms.buildGeneric({ structure: ds.structure, a: ds.a, liquid: isLiquid });
