@@ -108,3 +108,17 @@ test('comparison: alpha-Fe Cp vs Haas & Chase 1989 (300 K band; Curie region rep
   const m300 = cpAlphaFe(p300.x, DEFAULT_PARAMS, true);
   assert.ok(Math.abs(m300 - p300.y) / p300.y <= 0.02, `300 K residual outside +/-2 %`);
 });
+
+// Consistency of the magnetic term with its defining entropy: integral of Cp_mag/T over T equals
+// R ln(beta+1). This checks the implementation, not the physics near Tc (where the model misses Haas & Chase).
+test('magnetic term carries the entropy R ln(beta+1) (implementation check)', () => {
+  let S = 0;
+  const N = 20000, T0 = 1, T1 = 20000;
+  const f = (T: number) => cpMag(T, DEFAULT_PARAMS) / T;
+  for (let i = 0; i < N; i++) {
+    const a = T0 * (T1 / T0) ** (i / N), b = T0 * (T1 / T0) ** ((i + 1) / N);
+    S += 0.5 * (f(a) + f(b)) * (b - a);
+  }
+  const expected = R * Math.log(DEFAULT_PARAMS.beta + 1);
+  assert.ok(Math.abs(S - expected) / expected < 0.005, `integral ${S} vs ${expected}`);
+});
