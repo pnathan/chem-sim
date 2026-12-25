@@ -60,7 +60,9 @@ const PURE_DATA = {
   // gamma-delta 1412 K) whose enthalpies are NOT modelled. JANAF melting points differ from the CRC values used for Tm in
   // elements.js for Cr (2130 vs 2180 K) and V (2190 vs 2183 K); the CRC values are kept.
   Zn: { cpS: 25.387, cpL: 31.380, dH: 18.147 - 10.825, status: 'checked (JANAF Zn-001)' },
-  Sn: { cpS: 27.0, cpL: 30.3, dH: 7.03, status: 'partly-checked (WebElements; JANAF Sn page not found)' },
+  // Sn: JANAF has no Sn-001..010 table (404). NIST WebBook confirms the melting point only (505.11 K) and S(298) = 51.18 J/(mol K);
+  // cp and heat of fusion are from WebElements (secondary, citing NBS). Liquid cp 30.3 is recalled, unchecked.
+  Sn: { cpS: 27.0, cpL: 30.3, dH: 7.03, status: 'partly-checked (cp, fusion: WebElements secondary; Tm: NIST WebBook)' },
   Pb: { cpS: 26.836, cpL: 30.627, dH: 4.774, status: 'checked (JANAF excerpts)' },
   Ni: { cpS: 25.987, cpL: 38.911, dH: 64.516 - 47.361, status: 'checked (JANAF Ni-001)' },
   Cr: { cpS: 23.434, cpL: 39.330, dH: 88.558 - 68.056, status: 'checked (JANAF Cr-001); Tm differs from JANAF' },
