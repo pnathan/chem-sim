@@ -118,3 +118,9 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
 - Held-out check: mean grain area exponent 0.91 (seed 17, 160^2, MCS 40-360), band 0.8-1.1 declared from theory (ideal 1). Exploratory run gave 0.92 (seed 3).
 - Wired into bench.html (src/render/pottsView.js): reset to the fine as-solidified state while liquid; coarsens while solid at a thermally activated rate (ASSUMED K0 = 0.5 MCS/s at the solidus, Q = 0.8 eV recalled), so grain size depends on thermal history. Browser run (Al, cooled from the melt): 8463 grains -> 63 -> 47 and coarsening freezes as the charge cools. The Fe-C page (index.html) still uses the Voronoi illustration. Monte Carlo steps are not calibrated to seconds
   (needs a boundary mobility); grains here are 2D and do not yet derive from the atomic model.
+
+### Vacancy energetics of the Morse model
+- src/model/vacancy.js (static relaxation; saddle at the hop midpoint by symmetry). Cu: E_f 3.2 eV, E_m 0.73 eV, Q 3.9 eV; Al 2.9 / 0.36 / 3.2; Ni 4.0 / 0.85 / 4.8.
+- E_f is near the cohesive energy, as any pair potential requires (tested). Recalled experiment: Cu E_f 1.28 eV, Q 2.04 eV, so the model's self-diffusion
+  activation energy is about 2x too high (known failure, `todo`). Consequence: the Potts grain-boundary activation energy (0.8 eV) is NOT taken from the
+  atomic model; it stays an assumed, labelled input. A many-body (EAM-type) potential would be needed to derive it.

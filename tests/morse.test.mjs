@@ -100,3 +100,19 @@ test('registry: Cu, Al, Ni offered with measured slab ratios; Pb rejected with t
   assert.ok(MD_REJECTED.Pb);
   assert.ok(morsePotential('Cu').status.startsWith('verified'));
 });
+
+import { vacancyEnergies } from '../src/model/vacancy.js';
+// Vacancy energetics. THEORY (not fitted): for a pure pair potential, E_f is close to the cohesive energy (the Cauchy-type relation; real metals have
+// E_f / E_coh about 0.3-0.4). Band declared before the run: E_f within 15 % of the lattice-sum cohesive energy. Experiment values (recalled, unverified):
+// Cu E_f 1.28 eV, self-diffusion Q 2.04 eV.
+test('Cu: relaxed vacancy formation energy is close to the cohesive energy, as a pair potential requires; migration barrier is positive', () => {
+  const r = vacancyEnergies(MORSE_CU, 3.6153);
+  console.log(`  Cu Morse: E_f ${r.Ef.toFixed(2)} eV, E_m ${r.Em.toFixed(2)} eV, Q ${r.Q.toFixed(2)} eV (recalled experiment: 1.28, about 0.7-0.8, 2.04)`);
+  assert.ok(r.converged);
+  assert.ok(Math.abs(r.Ef - 3.543) / 3.543 < 0.15, `E_f ${r.Ef}`);
+  assert.ok(r.Em > 0.3 && r.Em < 1.2, `E_m ${r.Em}`);
+});
+test('Cu: vacancy formation energy within 20 % of the recalled experimental 1.28 eV', { todo: 'known: a pair potential gives E_f about the cohesive energy (3.2 eV), 2.5 times the measured value' }, () => {
+  const r = vacancyEnergies(MORSE_CU, 3.6153);
+  assert.ok(Math.abs(r.Ef - 1.28) / 1.28 < 0.2, `E_f ${r.Ef}`);
+});
