@@ -1,0 +1,174 @@
+# Milestones toward the metallurgy simulator goal
+
+Each milestone has acceptance criteria. "Validated" means a held-out test against a dataset
+that was NOT used to choose the model, with a pre-declared band. Anything else is labelled.
+
+## M1. One non-iron system on the bench (Sn-Pb)  [in progress]
+- Bench heats and cools a Sn-Pb charge; enthalpy, melting window and eutectic plateau are modelled.
+- Energy conservation and round-trip tests pass.
+- Inputs (cp, latent heat) are literature, recalled; status stays `literature` until checked against a source.
+- Validation (cooling curve vs measured arrest at 183 C) is NOT yet done: needs a dataset.
+
+## M2. Fe-C bench validated
+- Needs a third independent alpha-Fe heat-capacity source (not Desai 1986, not JANAF).
+- Acceptance: held-out Cp and enthalpy within the declared +/-2 % band over 300-900 K.
+- Current status: two known failures (Desai, JANAF), shown as `todo`.
+
+## M3. Microscope view tied to physics  [growth law now compared with measurements]
+- RESULT (2026-12-25): pearlite growth law vs 14 digitised measured rates (Brown & Ridley 1969, Frye 1953; Seo Fig. 3), T = 866-985 K:
+  first run (before corrections) 5-8x too low at every point (ratios 0.12-0.20); after two parameter-free corrections
+  (lever-rule lamellar thicknesses from crystal densities; atom-fraction compositions) ratios 0.35-0.59, all within a factor of 3.
+- Remaining under-prediction (1.7-2.9x) is consistent with the two approximations left: linear Acm boundary (about 1.6x) and the
+  dilute-limit carbon diffusivity.
+- Pearlite spacing is now the measured S = 8.02/dT; a true-scale colony view shows it (isothermal hold only; kinetics for the cooling
+  path are not modelled).
+- Seo, Bhadeshia & Suh (2015) eq. (1) read from the page image; implemented in src/model/pearlite.js.
+- Opus review (2026-12-25) found and fixed: s is dimensionless (1), not a length; S_C from eq. 7.
+- Known factors NOT applied: equal lamellae (about 2.5x low), linear boundaries (about 1.6x low), mole vs wt% (about 17 %).
+- D_V: composition-independent D' from Bhadeshia (1981) regression (dF*/k = 21230 K; ln term 31.84), src/model/carbonDiffusion.js, matches the paper's Fig. 1. The concentration factor (eq. 2, quasichemical, interaction 8250 J/mol) is NOT applied: this is a dilute-limit approximation. Seo's eq. 2 averages D over composition; that is still missing.
+- Validation: Brown & Ridley points are held out for the 2015 D_B only; Frye was used to fit D_B, so not held out.
+- Grain size from a physical model (nucleation and growth), not the illustrative trend.
+- Acceptance: a stated, validated relation for at least one measured grain-size dataset.
+
+## M4. Molecule view
+- Liquid: hard-sphere configuration (done, qualitative).
+- Cementite (Fe3C) orthorhombic cell with its trigonal prisms: not drawn.
+- Acceptance: cementite drawn from a cited crystal structure, and the lattice data checked against the source.
+
+## M5. Remaining catalogue alloys on the bench
+- Cu-Sn, Al-Si, brass, steels with alloy elements: each needs its own assessed thermodynamics.
+- Acceptance: per system, a validated diagram and bench behaviour, or an explicit "catalogue only" label.
+
+## Unblock plan (Opus review, 2026-12-25)
+
+### A. Curie-region Cp gap (M2)
+- CORRECTION (2026-12-25): the three-term form IS the standard Hillert-Jarl/SGTE polynomial for bcc Fe (checked against the coefficients printed in arXiv:1904.09682 eq. S4; test added). The implementation is not a truncation error. Haas & Chase's evaluation uses a longer Inden-type series, so the Curie-region gap is a model-form difference between the CALPHAD magnetic function and that evaluation, not a bug.
+- Original note (kept for the record): the magnetic term keeps only the closed-form three-term Inden-type expression. Residuals against Haas & Chase (1989) with the full series (n = 15) are -1.2 % at 1000 K and -0.1 % at 1040 K; the three-term form gives -3.8 % and -15 %.
+- Not done: the higher-order series coefficients are not verified here, so the full series is NOT implemented yet. Next: obtain the Hillert & Jarl (1978) or Inden (1981) series from a primary source.
+- Circularity: Haas & Chase use the same functional form, so agreement at 1040 K is not independent validation. Exclude +/-10 K around Tc and pre-declare that window.
+- Sources disagree near Tc (Desai 83.8, Haas & Chase 70.6 J/mol K at 1043 K). A +/-2 % band is not meaningful there. A real test needs primary calorimetry cited in those compilations.
+- Not the cause: Cp - Cv (about 1.6 J/mol K at 1040 K). Do not make beta temperature-dependent (that is a hidden fit).
+- Separate: the 300 K miss (about -2.6 %) is not explained by this and remains open.
+
+### B. Measured Sn-Pb cooling curve (M1)
+- Searched: no measured Sn-Pb cooling curve found (web and Zenodo).
+- Candidates to check: student reports and lab practicals with digitised curves; Zenodo 8192179 (pure Sn fixed points, CC-BY) can check the arrest code for Sn, not Sn-Pb.
+- Fallback: a specified lab measurement (100 g Sn63Pb37, thermocouples at melt, wall and ambient, Sn calibration, three runs, acceptance arrest at 183 +/-1.5 C and plateau duration within 10 % of a prediction made beforehand). Needs a person with the equipment and lead-handling precautions. Requires a crucible heat-capacity term and convection in the model first.
+
+### C. Energetics and kinetics for the microscope view (M3)
+- Minimal model: pearlite growth from a driving force dG ~ dH dT / T_E, Zener spacing S = 2 S_c, carbon-diffusion-controlled boundary growth, Avrami fraction. Inputs measured: T_E, dH, carbon diffusivity, grain size.
+- Reachable: Seo, Bhadeshia & Suh (2015) pearlite growth law (phase-trans.msm.cam.ac.uk/2015/pearlite.pdf); Brown & Ridley growth points to digitise as a held-out test. HAL hal-03474136 (0.82C steel TTT and CCT) for spacing and time.
+- Weakest: interfacial energy and nucleation rate; nucleation must be calibrated and labelled.
+- Order: growth rate first, then spacing, then TTT. Grain count stays labelled a trend until nucleation is calibrated.
+
+### Ranked next actions
+1. Obtain the full Hillert–Jarl/Inden series from a primary source; re-run the Haas & Chase comparison with the pre-declared exclusion window.
+2. Fetch Seo (2015) and implement the pearlite growth rate, tested on digitised Brown & Ridley points.
+3. Sn-Pb measurement, which needs a person with lab access.
+
+### Transformation kinetics on a cooling path (M3, still open)
+- Needs a measured TTT or CCT dataset to calibrate nucleation (Opus: the weakest, calibrated input). Searched 2026-12-25:
+  - HAL hal-03474136 (0.82C wire, TTT and CCT): behind an Anubis proof-of-work bot check; not accessed (not circumvented).
+  - Seo, Bhadeshia & Suh thesis (2014): growth-rate and microstructure work, no transformation-start times.
+  - Seo 2015 Fig. 3 (growth rates) is used for the growth-law test; it gives rates, not start times.
+- Next candidates: Caballero et al. 2000 (Scripta Mater., connection reset earlier), the US Steel atlas of isothermal transformation
+  diagrams (catalogue record only), Ridley's 1984 review (not tried).
+
+### Alloy elements on the bench (M5, still open)
+- A steel liquidus/solidus shift by alloying element needs a confirmed formula. A commonly quoted empirical sum (Miettinen-Howe style)
+  was NOT confirmed by search; coefficients vary between sources and additivity only holds below about 6 wt% total alloy.
+- Lead: Sugden & Bhadeshia (1989), "Thermodynamic estimation of liquidus, solidus, Ae3 temperatures, and phase compositions for low
+  alloy multicomponent steels" (https://www.phase-trans.msm.cam.ac.uk/2002/liquidus.pdf). Physics-based (Van't Hoff depression with
+  interaction terms); the poster-style text layer does not give the per-element parameters legibly. Needs the page images or the
+  original paper to implement.
+- Currently implemented for alloying elements: Ms and Ae3 readouts only (Andrews, confirmed).
+
+### Pearlite start on a cooling path (M3): growth-limited bound built
+- src/model/ttt.js: grain-boundary, site-saturated pearlite (Cahn 1956) with the validated growth law, plus the additivity rule along a cooling path.
+- Result: a C-curve with the nose near 580 C (shape from the growth law). Time scale: nose start about 4 ms vs about 1 s for real eutectoid steels (recalled),
+  and a predicted start above 640 C even at 5000 K/s. Instant nucleation makes it a LOWER BOUND on start time (upper bound on start temperature), not a prediction.
+- Not wired into the UI as a prediction. Closing the gap needs a nucleation model calibrated to a measured TTT/CCT dataset (not found).
+- Modelable routes still to build: classical nucleation theory for the nucleation rate (interfacial energy and driving force); a spin model (Heisenberg
+  on bcc, J set by the measured Tc) for the Curie anomaly; a multicomponent Gibbs-energy (CALPHAD-style) model for alloy elements.
+
+### Molecular dynamics (M4): Morse Cu
+- src/model/morseMD.js, src/model/morseLattice.js, scripts/coexistence.mjs; tests/morse.test.mjs. Live view for Cu on bench.html (src/render/mdView.js).
+- Potential: Girifalco & Weizer (1959) Morse; parameters recovered from the NIST tabulation (D 0.3429 eV, alpha 1.3588 /A, r0 2.866 A; fit RMS 1e-10 eV).
+- Consistency (FITTED quantities): lattice sum a 3.606 A (exp 3.615), E -3.543 eV (about -3.5), B 139.8 GPa (about 137). MD at 5 K: a 3.6153 A, E -3.517 eV.
+- Held-out: C11 173.9 / C12 122.8 within 3 % of recalled experiment (168.4 / 121.4); C44 122.8 vs 75.4 fails (pair potential: C12 = C44).
+- Held-out MELTING POINT: solid-liquid coexistence (4x4x8 cells, 40 ps per temperature, 2026-12-25): the solid grows at 1100-2150 K and melts at 2400 K, so the model's
+  Tm is about 2275 K (bracket 2150-2400 K, +/-125), 67 % above the real 1358 K. A pair potential this stiff (beta = alpha r0 = 3.9) overestimates melting
+  although it reproduces cohesive energy, lattice constant and bulk modulus. Small system and short runs: the bracket is coarse.
+- Perfect periodic crystal: no melting up to 2100 K at 5 K/ps (superheating). A free-surface slab diffuses from about 1400 K and runs away by 1600 K (10 K/ps).
+- The bench view maps bench temperature to the MD thermostat with a visual ratio 1600 / 1358 = 1.18 so the slab melts where the bench does. That is a
+  calibration for display, NOT a prediction; it is labelled on the page.
+
+### Molecular dynamics for more metals (M4)
+- Method: Girifalco-Weizer derivation of Morse parameters from cohesive energy, lattice constant and bulk modulus (src/model/morseFit.js).
+  Check: it reproduces the NIST-verified Cu parameters to 1.3 % (D), 0.07 % (alpha), 0.2 % (r0).
+- Al and Ni: parameters derived from RECALLED cohesive energies and bulk moduli (Al 3.39 eV, 76 GPa; Ni 4.44 eV, 180 GPa); about +/-10 % uncertain.
+  Each recovers its own inputs through the lattice sum. They differ from the Girifalco-Weizer values I remember (Al alpha 1.07 vs 1.16; Ni 1.36 vs 1.42); the remembered
+  values are not verified, so the difference cannot be attributed.
+- Slab melting onset / real Tm (10 K/ps, scripts/slabMelt.mjs): Cu 1.18, Al 0.95, Ni 0.95. Used only for the display mapping.
+- Pb: derived potential far too stiff, slab did not melt up to 2.6 x Tm; Pb is not offered (recorded in MD_REJECTED).
+- bcc metals (Fe, Cr, Mo, V) are not offered: the engine builds fcc only, and Morse bcc stability is a known problem.
+
+### Microscope level: Potts grain growth (M3, started)
+- src/model/potts.js: 2D Potts model (Anderson, Srolovitz, Grest & Sahni 1984), 8 neighbours, zero-temperature Metropolis; grains coarsen by boundary-energy reduction.
+- Held-out check: mean grain area exponent 0.91 (seed 17, 160^2, MCS 40-360), band 0.8-1.1 declared from theory (ideal 1). Exploratory run gave 0.92 (seed 3).
+- Wired into bench.html (src/render/pottsView.js): reset to the fine as-solidified state while liquid; coarsens while solid at a thermally activated rate (ASSUMED K0 = 0.5 MCS/s at the solidus, Q = 0.8 eV recalled), so grain size depends on thermal history. Browser run (Al, cooled from the melt): 8463 grains -> 63 -> 47 and coarsening freezes as the charge cools. The Fe-C page (index.html) still uses the Voronoi illustration. Monte Carlo steps are not calibrated to seconds
+  (needs a boundary mobility); grains here are 2D and do not yet derive from the atomic model.
+
+### Vacancy energetics of the Morse model
+- src/model/vacancy.js (static relaxation; saddle at the hop midpoint by symmetry). Cu: E_f 3.2 eV, E_m 0.73 eV, Q 3.9 eV; Al 2.9 / 0.36 / 3.2; Ni 4.0 / 0.85 / 4.8.
+- E_f is near the cohesive energy, as any pair potential requires (tested). Recalled experiment: Cu E_f 1.28 eV, Q 2.04 eV, so the model's self-diffusion
+  activation energy is about 2x too high (known failure, `todo`). Consequence: the Potts grain-boundary activation energy (0.8 eV) is NOT taken from the
+  atomic model; it stays an assumed, labelled input. A many-body (EAM-type) potential would be needed to derive it.
+
+### EAM Cu (Mishin et al. 2001; NIST setfl table src/data/eam/Cu01.eam.alloy)  -- M4
+- src/model/eamMD.js (setfl parser, Hermite splines, analytic forces; force = -grad E verified numerically), src/model/eamProps.js, tests/eam.test.mjs.
+- Cohesive energy -3.540 eV; NVE drift 6e-6 / 1000 steps.
+- Consistency (fitted by the authors): C11 169.9, C12 122.8, C44 76.1 GPa (Morse: 173.9 / 122.8 / 122.8; the Cauchy relation is now broken as in real Cu); E_f 1.274 eV.
+- Held out: E_m 0.689 eV (experiment about 0.7-0.8, recalled); Q = E_f + E_m = 1.96 eV vs 2.04 eV recalled (-4 %); Morse gave 3.95 eV.
+- Held out: MELTING POINT by solid-liquid coexistence (4x4x8, 40 ps, scripts/coexistence.mjs 'T' 40 eam; 2026-12-25): solid grows at 1150 and 1275 K, melts at 1400 and 1525 K,
+  so Tm = 1275-1400 K (midpoint about 1340 K) vs 1358 K measured, inside +/-10 %. Morse gave about 2275 K (+67 %). Not in the automated test (about 2 minutes per temperature).
+- Standing target (user, 2026-12-25): numbers within +/-10 % of measurement or better, atomic model first, new elements should follow from the atomic model.
+
+### Zhou 2004 16-metal EAM table (NIST): static properties good, melting not  -- M4
+- 12 cubic metals (Cu Ag Au Ni Pd Pt Al Pb Fe Mo Ta W): lattice constant, cohesive energy, bulk modulus all within 10 % of recalled handbook values (tests/zhou.test.mjs;
+  worst Pd B +7.8 %, Al Ecoh +5.6 %). These were fitted by the authors, so this is consistency, not prediction. The file header labels every element 'fcc' and gives the
+  fcc-equivalent lattice constant for the bcc metals; both are corrected in the parser (Fe: 3.5101 -> 2.866 A).
+- HELD OUT: melting point of Al by solid-liquid coexistence (512 atoms, 40 ps): solid grows at 450 and 550 K, melts at 650 and 720 K and above, so Tm is about 600 K vs 933 K
+  measured (-36 %). FAILS the +/-10 % target. The potential is fine for static properties, wrong for melting. Other elements of this table are NOT yet tested for melting.
+- Candidate replacements/additions from the NIST repository (not yet tried): Cu-Zn Clement & Auger 2022 (EAM setfl, alpha brass), Fe-C Hepburn & Ackland 2008 (EAM Finnis-Sinclair),
+  Sn Ko 2018 / Pb-Sn Etesami 2018 / Ag-Cu-Sn Ko 2021 (MEAM: needs a new engine), Mg/Zn MEAM (Lee group).
+
+### Alpha brass from the Clement & Auger (2022) Cu-Zn EAM (NIST)  -- M4
+- src/data/eam/CuZn_Clement2022.eam.alloy.gz; src/model/alloyLattice.js (random substitutional alloy, relaxed); tests/brass.test.mjs.
+- Lattice constant vs Zn content (random alloy, 256 atoms): Cu 3.6345 A (+0.55 % vs 3.615), Cu-20Zn 3.6728 (+0.17 %), Cu-30Zn 3.6894 (-0.09 % vs recalled 3.6927). The size effect of Zn
+  arises from the potential, not from a rule. Consistency check only (the authors likely targeted it); melting and mixing enthalpy NOT yet checked.
+- The file's header gives Zn as 'fcc' with lattice constant 0; Zn alone (hcp) is not modelled by this engine; only dilute-to-30 % substitutional alpha brass is.
+
+### Melting points of the EAM potentials (held out; solid-liquid coexistence, 4 temperatures x 40 ps, 2026-12-25)
+| Potential | Solid grows at | Melts at | Tm (model) | Measured | Error (midpoint) |
+|---|---|---|---|---|---|
+| Cu, Mishin 2001 | 1150, 1275 K | 1400, 1525 K | 1275-1400 K | 1358 K | about -1 % |
+| Al, Zhou 2004 | 450, 550 K | 650, 720 K | about 600 K | 933 K | -36 % (FAILS) |
+| Al, Mendelev 2008 | 850, 900 K | 970, 1030 K | 900-970 K | 933 K | +0.2 % |
+| Fe bcc, Mendelev 2003 #2 | 1650-1950 K | 2100 K+ | 1950-2100 K | 1811 K | +12 % (outside +/-10 %) |
+| Fe bcc, Mendelev 2003 #5 | 1800, 1900 K | 2000, 2100 K | 1900-2000 K | 1811 K | +7.7 % |
+| Cu, Morse (pair) | 1100-2150 K | 2400 K+ | 2150-2400 K | 1358 K | +67 % (FAILS) |
+- Static checks of Al (Mendelev) and Fe (#5) in tests/mendelev.test.mjs. Caveat for steels: these Fe potentials are bcc-only models; neither describes the bcc-fcc (ferrite-austenite) transformation, and magnetism is absent.
+
+### Carbon in iron from the atoms: Hepburn & Ackland (2008) Fe-C EAM/FS (NIST)  -- M4
+- src/data/eam/FeC_HepburnAckland2008.eam.fs.gz; src/model/interstitial.js (FIRE minimiser, stress-driven box relaxation, Zener-ordered carbon); tests/feCatomic.test.mjs.
+- Engine additions: Finnis-Sinclair density tables, per-axis stress, atom insertion.
+- Pure Fe of this potential: a 2.855 A, Ecoh 4.01 eV (-6 % vs 4.28), B 178 GPa (+6 %), C' 49.2 GPa (+2 %).
+- HELD OUT, martensite tetragonality: carbon placed randomly (min C-C 3.5 A) on one octahedral sublattice, atoms and cell relaxed (all converged, stress < 1e-4 eV/A^3):
+  slope of (c/a - 1) per wt% C = 0.0459 (5 arrangements x 4 concentrations, 0.34-1.3 wt%) vs Kurdjumov-Kaminsky 0.045 (+2 %); the automated test (3 arrangements x 3 concentrations) gives 0.048 (+7 %).
+  Individual points scatter -3 % to +16 % depending on arrangement. The potential was fitted to first-principles defect energies, not to martensite.
+- HELD OUT, FAILS: carbon migration barrier (oct to oct through the tetrahedral site) 0.68 eV vs 0.83-0.87 eV measured (recalled): -20 %. Recorded as todo.
+- RISK: the file's density-table convention. With the LAMMPS convention (used) the barrier is 0.68 eV and carbon adds little density to iron (1.8 vs 200); with the transposed reading it is 0.29 eV.
+  The convention was chosen from the LAMMPS source (as recalled) and that physical argument, NOT from the barrier, but the choice is not independently verified.
+- Debugging record: a first relaxation by damped dynamics at 2 fs did not converge (residual forces 4-6 eV/A) and its c/a values were noise; replaced by FIRE plus a stiffness-matrix box step.
+- NOT yet modelled: ferrite-austenite transformation (bcc only), carbon solubility, cementite formation, the Fe-C liquid.

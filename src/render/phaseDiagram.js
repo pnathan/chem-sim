@@ -3,7 +3,7 @@
 // lines and the readout agree by construction.
 import {
   liquidusT, solidusT, X_CEMENTITE, X_EUTECTOID, X_GAMMA_MAX, X_EUTECTIC_LIQ,
-  X_ALPHA_MAX, T_EUTECTOID, T_EUTECTIC, T_A3_PURE,
+  X_ALPHA_MAX, T_EUTECTOID, T_EUTECTIC, T_A3_PURE, a3Temperature,
 } from '../model/feC.js';
 
 const XMIN = 0, XMAX = X_CEMENTITE, TMIN = 500, TMAX = 1600;
@@ -65,7 +65,7 @@ export function createPhaseDiagram(canvas) {
     const sol = []; for (let x = 0; x <= X_GAMMA_MAX; x += 0.05) sol.push(P(x, solidusT(x)));
     sol.push(P(X_EUTECTIC_LIQ, T_EUTECTIC));
     line(sol, '#c98d3a', 1.5);
-    line([P(0, T_A3_PURE), P(X_EUTECTOID, T_EUTECTOID)], '#6fb3ff', 1.5); // A3
+    { const a3 = []; for (let xx = 0; xx <= X_EUTECTOID + 1e-9; xx += 0.01) a3.push(P(xx, a3Temperature(xx))); line(a3, '#6fb3ff', 1.5); } // A3 (Andrews form)
     line([P(X_EUTECTOID, T_EUTECTOID), P(X_GAMMA_MAX, T_EUTECTIC)], '#6fb3ff', 1.5); // Acm
     line([P(0, T_EUTECTOID), P(X_EUTECTOID, T_EUTECTOID)], '#9bd3a0', 1.5); // A1 (eutectoid)
     line([P(X_GAMMA_MAX, T_EUTECTIC), P(X_EUTECTIC_LIQ, T_EUTECTIC)], '#9bd3a0', 1.5); // eutectic

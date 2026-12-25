@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>Metal bench: heat, melt, cool</title>
+<style>
+  :root{color-scheme:dark;--bg:#06080c;--panel:#0b0f16;--line:#1f2633;--text:#d6dce8;--muted:#8a94a6;--accent:#ff8c50}
+  *{box-sizing:border-box} html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.45 system-ui,sans-serif}
+  body{display:grid;grid-template-rows:auto 1fr}
+  header{padding:10px 16px;border-bottom:1px solid var(--line);display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+  header h1{font-size:15px;margin:0} header a{color:#7fb8ff} header .note{color:var(--muted)}
+  main{display:grid;grid-template-columns:310px 1fr;min-height:0}
+  aside{background:var(--panel);padding:12px 14px;border-right:1px solid var(--line);overflow:auto}
+  section{padding:14px;overflow:auto}
+  h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:10px 0 6px;font-weight:600}
+  label{display:block;margin:8px 0 2px} output{float:right;font-variant-numeric:tabular-nums}
+  select,input[type=range]{width:100%} select{background:#151b26;color:var(--text);border:1px solid #2a3344;border-radius:6px;padding:6px}
+  dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0} dt{color:var(--muted)} dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+  button{background:#151b26;color:var(--text);border:1px solid #2a3344;border-radius:6px;padding:6px 10px;cursor:pointer;font:inherit;margin-top:6px}
+  canvas{width:100%;height:360px;display:block;border-radius:6px;background:#0b0f16}
+  .warn{color:#f0c27a} .muted{color:var(--muted)}
+</style></head>
+<body>
+<header><h1>Metal bench</h1><a href="./index.html">Fe-C furnace</a><a href="./alloys.html">Alloy lab</a>
+<span class="note">Each material shows what is checked and what is recalled. A measured cooling curve is not yet available for any of them.</span></header>
+<main>
+<aside>
+  <h2>Material</h2>
+  <select id="mat"></select>
+  <div id="xrow" style="display:none">
+    <label>Composition <output id="xOut"></output></label>
+    <input id="x" type="range" min="0" max="100" step="0.1" value="50">
+  </div>
+  <button id="reset">Reset charge (25 C)</button>
+  <h2>Electrode</h2>
+  <label>Power <output id="pOut"></output></label>
+  <input id="p" type="range" min="0" max="1" step="0.01" value="0.5">
+  <label>Simulation speed <output id="sOut"></output></label>
+  <input id="s" type="range" min="1" max="200" step="1" value="30">
+  <h2>Readout</h2>
+  <dl>
+    <dt>Temperature</dt><dd id="T">-</dd>
+    <dt>State</dt><dd id="reg">-</dd>
+    <dt>Liquid</dt><dd id="liq">-</dd>
+    <dt>Elapsed (sim)</dt><dd id="t">-</dd>
+  </dl>
+  <h2>Properties</h2>
+  <dl id="props"></dl>
+  <p class="warn" id="status"></p>
+</aside>
+<section>
+  <h2>Bench (human scale)</h2>
+  <div id="macro" style="position:relative;height:300px;border-radius:6px;overflow:hidden;background:#06080c"></div>
+  <p class="muted">Drag to orbit, scroll to zoom. Charge colour follows temperature; the pile settles into a pool as it melts.</p>
+  <canvas id="curve" style="margin-top:12px"></canvas>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">
+    <div><h2>Atoms</h2><canvas id="atoms" style="height:240px"></canvas><p class="muted" id="atomNote"></p></div>
+    <div id="martwrap" style="display:none;grid-column:1 / span 2"><h2>Iron with carbon: relaxed cell from the atoms (Fe-C EAM)</h2><canvas id="mart" style="height:260px"></canvas><p class="muted" id="martNote"></p></div>
+    <div id="mdwrap" style="display:none;grid-column:1 / span 2"><h2>Molecular dynamics (Morse pair potential)</h2><canvas id="md" style="height:260px"></canvas><p class="muted" id="mdNote"></p></div>
+    <div><h2>Grains (Potts model)</h2><canvas id="micro" style="height:240px;image-rendering:pixelated"></canvas><p class="muted" id="microNote"></p></div>
+  </div>
+  <p class="muted">Cooling curve from the bench model. A flat stretch at a metal's melting point, or at a eutectic, is the arrest where latent heat is absorbed or released at constant temperature.</p>
+</section>
+</main>
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
+<script type="module" src="./src/benchPage.js"></script>
+</body></html>

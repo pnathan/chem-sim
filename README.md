@@ -16,6 +16,17 @@ vacuum furnace. It has three layers:
 
 It is a teaching tool. It is not for designing a process or for any safety decision.
 
+## Pages
+
+| Page | What it does |
+|---|---|
+| `index.html` | Fe-C furnace: 3D bench, atoms (ferrite, austenite, liquid, cementite), grains, true-scale pearlite colony, Fe-C diagram, alloying-element readouts (Ms, Ae3) |
+| `bench.html` | Metal bench for 16 materials (11 pure metals, Sn-Pb, Al-Si, Cu-Zn, Cu-Sn, Fe-C): 3D bench, cooling curve, atoms, grains, properties |
+| `alloys.html` | Alloy catalogue with sources, phase diagrams, and lever-rule readouts |
+| `solder.html` | The earlier Sn-Pb-only bench |
+
+Each material shows what is checked and what is recalled; see the coverage table below and `MILESTONES.md`.
+
 ## Run
 
     npm test          # model tests (Node 18+, no dependencies)
@@ -51,9 +62,9 @@ three.js r160 is vendored in `vendor/three/` (MIT, see its LICENSE). No build st
 | Item | Effect | Status |
 |---|---|---|
 | Liquidus and solidus are straight lines | About 25-30 C off near 2-3 wt% C (liquidus); about 25 C near 0.09 wt% (solidus) | Disclosed |
-| A3 is a straight line | Estimated about 29 C high near 0.3 wt% C. Largest effect on steel: at 0.4 wt% C and 780 C the model gives about 73 % gamma where the curved line gives about 92 % | Disclosed, not fixed |
+| A3 shape | Was a straight line, 13-44 C above Andrews' empirical Ae3. Now Andrews' sqrt(C) form (held to 912 C at pure iron, blended to 727 C at 0.76 wt%); within 2 C of Andrews up to 0.6 wt% C. Acm remains a straight line. Largest effect on steel: at 0.4 wt% C and 780 C the model gives about 73 % gamma where the curved line gives about 92 % | Disclosed, not fixed |
 | Peritectic (about 1495 C, liquid 0.53 wt%, gamma 0.17 wt%) not resolved | Below about 1495 C and under 0.53 wt% C the solid is delta, and the liquid is present; labelled but not resolved | Disclosed |
-| Solid heat capacity is a linear fit | Solid enthalpy estimated 12-21 % low over 727-1538 C (Curie peak at 770 C and transformation heats omitted). Estimate from memory | Disclosed, not tuned around |
+| Solid heat capacity is a physics model (Debye + electronic + Hillert-Jarl) with no fitting to the table it is tested against. Held-out test: model is 4-5 % low over 300-800 K, against a stated +/-2 % band. Missing: Cp-Cv (anharmonicity) and temperature-dependent Debye theta | Known failure, reported as a todo in `npm test` |
 | No eutectic arrest at 1147 C for hypoeutectic iron | The furnace melts linearly across the window; the lever rule would show a plateau at 1147 C for 2.14-4.30 wt% C | Known gap |
 | Evaporation not modelled | Estimated about 10 % of radiative loss for iron near its melting point, medium confidence. Mn would be much larger | Known gap |
 | Crucible heat capacity not modelled | Heating time underestimated | Known gap |
@@ -69,9 +80,52 @@ reasoning, and slag), alloys beyond Fe-C in the thermal and phase models,
 kinetics (cooling rate, quench, bainite and martensite), and grey and ductile iron.
 The element table already includes Cr, Mn, Ni, Mo, V, Si, Cu, Al, Pb, Sn and Zn for these.
 
+## Validation loop (typed)
+
+Model code lives in `ts/` and compiles to `dist/`. Units are types: `C`, `K`, `wt%`, `at%` and rates cannot be mixed without an explicit conversion. Every quantity records its provenance (`measured`, `assessed`, `literature`, `calibrated`), its sources, and its validity range. A derived value takes the weakest provenance of its inputs.
+
+A held-out test binds a model to a dataset and declares the pass band before the run. Residuals are signed (model minus observed) in natural units. A test that uses fitted points is rejected as a consistency check, not held-out. Failing tests are reported as `todo` with their residual tables, so the failures stay visible rather than hidden.
+
+Current status (`npm test`): 34 passing, 2 known failures (the Fe Cp consistency and held-out tests above).
+
+## Atomic layer (interatomic potentials from the NIST repository)
+
+The molecule level runs molecular dynamics on tabulated embedded-atom (EAM) potentials, read from files published by the
+[NIST Interatomic Potentials Repository](https://www.ctcms.nist.gov/potentials/). Numbers are held to a standing target of +/-10 % of measurement.
+Experimental reference values are recalled handbook values unless stated; static properties were mostly fitted by the potentials' authors (consistency
+checks); melting points, vacancy migration, carbon-in-iron tetragonality and similar are held out. Full tables and failures: `MILESTONES.md`.
+
+| System | Potential | Held-out result |
+|---|---|---|
+| Cu | Mishin et al. 2001 | melting 1275-1400 K vs 1358 K; self-diffusion Q 1.96 vs 2.04 eV |
+| Al | Mendelev et al. 2008 | melting 900-970 K vs 933 K |
+| Fe (bcc) | Mendelev et al. 2003 #5 | melting 1900-2000 K vs 1811 K (+7.7 %) |
+| Fe-C | Hepburn & Ackland 2008 | martensite c/a slope 0.046-0.048 per wt% C vs 0.045; carbon migration barrier 0.68 vs 0.85 eV (fails) |
+| Cu-Zn | Clement & Auger 2022 | alpha-brass lattice constant within 1 % (consistency only) |
+| Ag, Au, Ni, Pd, Pt, Pb, Mo, Ta, W | Zhou et al. 2004 | static properties within 10 % (consistency); melting under test |
+
+Known failures are kept visible: the Zhou aluminium melts at about 600 K (measured 933 K); the Morse pair potentials (still used for Ni) fail vacancy and melting checks;
+the Fe potentials contain no austenite or magnetism; tin, lead-tin and bronze need a different (MEAM) engine that is not built.
+
+## Metal bench coverage (`bench.html`)
+
+| Material | Source of its melting behaviour | Status |
+|---|---|---|
+| Pure Cu, Al, Zn, Ni, Cr, Mn, Mo, V, Si | NIST-JANAF tables (cp, heat of fusion, liquid cp) | Checked; Mn solid-state transitions not modelled |
+| Pure Pb | JANAF excerpts | Checked |
+| Pure Sn | WebElements (secondary); JANAF Sn page not found | Partly checked |
+| Sn-Pb, Al-Si | Straight-line eutectic model; invariants match NIST calc (Sn-Pb) and a Cambridge-cited assessment (Al-Si) | Cooling shape not validated |
+| Cu-Zn (0-37 wt% Zn) | Liquidus/solidus digitised from the DoITPOMS diagram | +/-3 C pixel accuracy; figure accuracy unstated |
+| Cu-Sn (0-14.3 wt% Sn) | Liquidus/solidus digitised from the NIST calculated diagram | Calculated diagram, +/-3 C pixel accuracy |
+| Fe-C | `index.html` furnace (physics heat capacity, known 2-5 % low) | See known failures above |
+
+Cu has a live molecular dynamics view (256-atom slab) running the Mishin et al. (2001) EAM potential from the NIST table; its melting point by coexistence is 1275-1400 K vs 1358 K measured, so no temperature mapping is applied. Al (Mendelev 2008) and Fe (Mendelev 2003 #5, shown for the Fe-C bench as pure iron) also run EAM tables; their coexistence melting points are +0.2 % and +7.7 % from measured (MILESTONES.md). Ni still uses a Morse pair potential (derived from recalled inputs, mapped to the bench with a labelled visual ratio).
+
+Alloy heat values are composition-weighted from the pure metals; the enthalpy of mixing is ignored. No material has a measured cooling curve to validate against.
+
 ## Next steps, in order
 
 1. Resolve the eutectic arrest and the peritectic in `feC.js` and `furnace.js` so the melt fraction matches the lever rule.
-2. Replace the linear solid cp with a tabulated H(T) (JANAF [R3]) including the Curie peak.
+2. Close the Fe Cp gap with physics, not a fit: add Cp-Cv and a temperature-dependent Debye theta, then rerun the held-out test.
 3. Expose emissivity and crucible area as controls.
 4. Add the ore reduction stage.

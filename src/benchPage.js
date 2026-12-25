@@ -1,0 +1,208 @@
+// Generic metal bench page: pure metals, Sn-Pb and Al-Si from src/model/eutecticBench.js.
+import {
+  SNPB_MATERIAL, ALSI_MATERIAL, pureMaterial, PURE_SYMBOLS, cuZnMaterial, cuSnMaterial, feCMaterial,
+  enthalpyFromT, temperatureFromEnthalpy, step, DEFAULTS_SNPB, liquidFractionFromEnthalpy,
+} from './model/eutecticBench.js';
+import { SYSTEMS } from './data/systems.js';
+import { ELEMENTS } from './data/elements.js';
+import { createAtomsView } from './render/atomsView.js';
+import { createBench } from './render/bench.js';
+import { createMdView } from './render/mdView.js';
+import { createMartensiteView, MARTENSITE_MAX_WT } from './render/martensiteView.js';
+import { MD_METALS, SLAB_MELT_RATIO, morsePotential } from './data/morsePotentials.js';
+import { createPottsView } from './render/pottsView.js';
+import { latticeAt } from './model/materialState.js';
+import { solidusT, liquidusT } from './model/feC.js';
+
+const $ = (id) => document.getElementById(id);
+const MATERIALS = {};
+for (const s of PURE_SYMBOLS) MATERIALS[s] = { mat: pureMaterial(s), x0: 0, alloy: false };
+MATERIALS['Sn-Pb'] = { mat: SNPB_MATERIAL, x0: 61.9, alloy: true, unit: 'wt% Sn' };
+MATERIALS['Al-Si'] = { mat: ALSI_MATERIAL, x0: 12.6, alloy: true, unit: 'wt% Si', xMax: 30 };
+MATERIALS['Cu-Zn'] = { mat: cuZnMaterial(), x0: 30, alloy: true, unit: 'wt% Zn', xMax: 37 };
+MATERIALS['Fe-C'] = { mat: feCMaterial(), x0: 0.4, alloy: true, unit: 'wt% C', xMax: 6.67 };
+MATERIALS['Cu-Sn'] = { mat: cuSnMaterial(), x0: 10, alloy: true, unit: 'wt% Sn', xMax: 14.3 };
+
+const sel = $('mat');
+for (const k of Object.keys(MATERIALS)) {
+  const o = document.createElement('option'); o.value = k; o.textContent = MATERIALS[k].alloy ? k : `${k}  (${MATERIALS[k].mat.name})`; sel.appendChild(o);
+}
+sel.value = 'Sn-Pb';
+
+let cur, x, state; const hist = []; const canvas = $('curve');
+const atoms = createAtomsView($('atoms'));
+const micro = createPottsView($('micro'));
+const bench3d = createBench($('macro'));
+// Live MD is available for Cu only (Morse pair potential, verified parameters). Bench temperature is mapped to the MD thermostat with a
+// visual calibration: the 256-atom free-surface slab starts to diffuse near 1400 K and runs away by 1600 K in this model, so the MD target
+// is 1.18 x the bench temperature (1600 / 1358) to make it melt where the bench does. The model's bulk melting point (coexistence) is
+// about 2275 K (+/-125), 67 % above the real 1358 K; the slab number is a visual calibration, not a prediction.
+let mdView = null, martView = null;
+requestAnimationFrame(() => bench3d.resize());  // the container is laid out after module load
+
+// Structure shown for the charge: the element's own lattice (cubic only), or the matrix element for alloys.
+const CUBIC = { bcc: 'bcc', fcc: 'fcc', diamond: 'diamond' };
+function drawnStructure(c, xx, TC) {
+  if (c.mat.kind === 'feC') {
+    const lat = latticeAt(xx, TC);
+    if (lat === 'bcc') return { sym: 'Fe (alpha/delta)', structure: 'bcc', a: ELEMENTS.Fe.a_pm, drawable: true };
+    if (lat === 'fcc') return { sym: 'Fe (gamma)', structure: 'fcc', a: 364.7, drawable: true };
+    if (lat === 'liquid') return { sym: 'Fe', structure: 'fcc', a: 364.7, drawable: true };  // spacing for the hard-sphere liquid
+    return { sym: lat === 'cementite' ? 'Fe3C' : 'Fe', structure: null, a: 0, drawable: false };
+  }
+  const sym = c.mat.kind === 'pure' ? c.mat.element : c.mat.kind === 'tabulated' ? c.mat.A : (xx <= SYSTEMS[c.mat.system].eutectic.xE ? SYSTEMS[c.mat.system].A : SYSTEMS[c.mat.system].B);
+  const el = ELEMENTS[sym];
+  const st = CUBIC[el.rtStructure] ?? null;
+  return { sym, structure: st, a: el.a_pm, drawable: !!st && !!el.a_pm };
+}
+function coolingRate() {
+  const now = hist[hist.length - 1];
+  if (!now) return 0;
+  for (let i = hist.length - 1; i >= 0; i--) if (now.t - hist[i].t >= 10) return Math.max(0, (hist[i].T - now.T) / (now.t - hist[i].t));
+  return 0;
+}
+
+// Liquid-state upper temperature for the plot, and a power range that can reach it.
+function topC(m, xx) {
+  if (m.kind === 'pure') return m.TmC + 150;
+  if (m.kind === 'tabulated') return m.table[0][1] + 100;
+  if (m.kind === 'feC') return 1700;
+  const sys = SYSTEMS[m.system];
+  return Math.max(sys.eutectic.TmA, sys.eutectic.TmB) + 100;
+}
+function powerMax(m, xx) {
+  // Electrode power that balances radiation at the plot ceiling, with margin, rounded to 0.05 kW.
+  const T = topC(m, xx) + 273.15, p = DEFAULTS_SNPB;
+  const rad = p.emissivity * 5.670374419e-8 * p.area_m2 * (T ** 4 - p.wallT_K ** 4);
+  return Math.max(0.1, Math.ceil((rad / p.coupling / 1000) * 1.6 * 20) / 20);
+}
+
+function interpRow(mat, xx, col) {
+  const r = mat.table;
+  if (xx <= r[0][0]) return r[0][col];
+  for (let i = 1; i < r.length; i++) if (xx <= r[i][0]) { const f = (xx - r[i - 1][0]) / (r[i][0] - r[i - 1][0]); return r[i - 1][col] + f * (r[i][col] - r[i - 1][col]); }
+  return r[r.length - 1][col];
+}
+
+function load() {
+  cur = MATERIALS[sel.value];
+  $('xrow').style.display = cur.alloy ? 'block' : 'none';
+  if (cur.alloy) { $('x').max = cur.xMax ?? 100; $('x').value = cur.x0; $('xOut').textContent = `${Number($('x').value).toFixed(1)} ${cur.unit}`; }
+  x = cur.alloy ? Number($('x').value) : 0;
+  const pm = powerMax(cur.mat, x);
+  $('p').max = pm; $('p').step = pm > 2 ? 0.05 : 0.01; $("p").value = Math.min(pm * 0.75, pm);
+  $('pOut').textContent = `${Number($('p').value).toFixed(2)} kW`;
+  // Material properties readout (density from the element table; thermal values from the bench model).
+  const rows = [];
+  const mat = cur.mat;
+  if (mat.kind === 'pure') {
+    const el = ELEMENTS[mat.element];
+    rows.push(['Density (298 K)', `${el.density_kgm3} kg/m3`], ['Melting point', `${mat.TmC.toFixed(1)} C`],
+      ['Cp solid', `${(mat.cpSolid_kJkgK[mat.element] * 1000).toFixed(0)} J/(kg K)`],
+      ['Latent heat', `${mat.latent_kJkg[mat.element].toFixed(0)} kJ/kg`], ['Structure', el.rtStructure]);
+  } else if (mat.kind === 'feC') {
+    rows.push(['Liquidus', `${liquidusT(x).toFixed(0)} C`], ['Solidus', `${solidusT(x).toFixed(0)} C`], ['Components', 'Fe - C'], ['Full model', '<a href="./index.html?C=' + x + '" style="color:#7fb8ff">furnace page</a>']);
+  } else if (mat.kind === 'tabulated') {
+    rows.push(['Liquidus', `${interpRow(mat, x, 1).toFixed(0)} C`], ['Solidus', `${interpRow(mat, x, 2).toFixed(0)} C`], ['Components', `${mat.A} - ${mat.B}`]);
+  } else {
+    const e = SYSTEMS[mat.system].eutectic;
+    rows.push(['Eutectic', `${e.TE} C at ${e.xE} wt% ${SYSTEMS[mat.system].B}`], ['Components', `${SYSTEMS[mat.system].A} - ${SYSTEMS[mat.system].B}`]);
+  }
+  $('props').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+  $('status').textContent = `Inputs: ${cur.mat.status}.${cur.mat.kind === 'eutectic' ? ' Eutectic matches NIST/Princeton invariants; cooling shape not validated.' : ''}`;
+  reset();
+}
+function reset() {
+  x = cur.alloy ? Number($('x').value) : 0;
+  state = { t: 0, H: enthalpyFromT(cur.mat, 25, x), x }; hist.length = 0;
+}
+
+function draw() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const ctx = canvas.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#0b0f16'; ctx.fillRect(0, 0, w, h);
+  const T0 = 0, T1 = topC(cur.mat, x), pad = 50;
+  const tMax = Math.max(60, state.t);
+  const py = (T) => h - pad - (T - T0) / (T1 - T0) * (h - 2 * pad);
+  const px = (t) => pad + (t / tMax) * (w - pad - 12);
+  ctx.strokeStyle = '#1f2633'; ctx.fillStyle = '#8a94a6'; ctx.font = '11px system-ui,sans-serif';
+  const stepT = T1 > 1500 ? 500 : T1 > 700 ? 200 : 100;
+  for (let T = 0; T <= T1; T += stepT) { ctx.beginPath(); ctx.moveTo(pad, py(T)); ctx.lineTo(w - 12, py(T)); ctx.stroke(); ctx.fillText(String(T), 8, py(T) + 4); }
+  // reference line at the melting point or eutectic
+  const refs = cur.mat.kind === 'pure' ? [[cur.mat.TmC, 'melting point']]
+    : cur.mat.kind === 'tabulated' ? [[interpRow(cur.mat, x, 1), 'liquidus'], [interpRow(cur.mat, x, 2), 'solidus']]
+    : cur.mat.kind === 'feC' ? [[liquidusT(x), 'liquidus'], [solidusT(x), 'solidus']]
+    : [[SYSTEMS[cur.mat.system].eutectic.TE, 'eutectic']];
+  for (const [ref, lab] of refs) {
+    ctx.strokeStyle = 'rgba(111,179,255,0.6)'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(pad, py(ref)); ctx.lineTo(w - 12, py(ref)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#9fc7ff'; ctx.fillText(`${ref.toFixed(1)} C ${lab}`, pad + 6, py(ref) - 5);
+  }
+  ctx.strokeStyle = '#ff8c50'; ctx.lineWidth = 1.8; ctx.beginPath();
+  hist.forEach((s, i) => (i ? ctx.lineTo(px(s.t), py(s.T)) : ctx.moveTo(px(s.t), py(s.T)))); ctx.stroke(); ctx.lineWidth = 1;
+}
+
+function frame(now) {
+  const dt = Math.min(0.1, (now - (frame.last ?? now)) / 1000); frame.last = now;
+  const sim = Number($('s').value) * dt, P = Number($('p').value);
+  const n = Math.min(400, Math.ceil(sim / 0.05));
+  for (let i = 0; i < n; i++) state = step(cur.mat, state, P, 0.05, DEFAULTS_SNPB);
+  const T = temperatureFromEnthalpy(cur.mat, state.H, x);
+  hist.push({ t: state.t, T }); if (hist.length > 6000) hist.shift();
+  const liq = liquidFractionFromEnthalpy(cur.mat, state.H, x);
+  $('T').textContent = `${T.toFixed(1)} C`;
+  $('liq').textContent = `${(liq * 100).toFixed(1)} %`;
+  $('reg').textContent = liq <= 0 ? 'solid' : liq >= 1 ? 'liquid' : 'melting / solidifying';
+  $('t').textContent = `${Math.floor(state.t / 60)}:${String(Math.floor(state.t % 60)).padStart(2, '0')}`;
+  draw();
+  const ds = drawnStructure(cur, x, T);
+  const isLiquid = liq >= 0.5;
+  if (ds.drawable) {
+    atoms.buildGeneric({ structure: ds.structure, a: ds.a, liquid: isLiquid });
+    $('atomNote').textContent = isLiquid
+      ? `Liquid ${ds.sym}: hard-sphere configuration, qualitative. ${cur.mat.kind === 'eutectic' ? 'Alloy shown as its matrix element only.' : ''}`
+      : `${ds.sym}: ${ds.structure}, a = ${ds.a} pm. ${cur.mat.kind === 'eutectic' ? 'Alloy shown as its matrix element only (schematic).' : ''}`;
+  } else {
+    atoms.buildGeneric({ structure: null, a: 0, liquid: false });
+    $('atomNote').textContent = `${ds.sym}: ${ELEMENTS[ds.sym].rtStructure}; this structure is not drawn here.`;
+  }
+  atoms.render(dt);
+  const isFeC = sel.value === 'Fe-C';
+  $('martwrap').style.display = isFeC ? 'block' : 'none';
+  if (isFeC) {
+    if (!martView) martView = createMartensiteView($('mart'));
+    const mi = martView.setComposition(x);
+    martView.render(now);
+    if (mi) $('martNote').textContent = `${mi.nC} carbon atoms in 128 Fe (${mi.wtPct.toFixed(2)} wt%, ${mi.atPct.toFixed(1)} at%), all on one octahedral sublattice, atoms and cell relaxed with the Hepburn-Ackland Fe-C potential: c/a = ${mi.ca.toFixed(4)} (Kurdjumov-Kaminsky: ${mi.kurdjumov.toFixed(4)}). Single arrangement (scatter about 0.003). Carbon above ${MARTENSITE_MAX_WT} wt% is not represented here; austenite is not in this model. Iron grey, carbon amber. Change the composition, then press Reset charge.`;
+  }
+  const mdSym = sel.value === 'Fe-C' ? 'Fe' : sel.value;   // Fe-C bench: the iron matrix is simulated; carbon is not in this atomic model yet
+  const isMd = MD_METALS.includes(mdSym);
+  $('mdwrap').style.display = isMd ? 'block' : 'none';
+  if (isMd) {
+    const ratio = SLAB_MELT_RATIO[mdSym];
+    if (!mdView) mdView = createMdView($('md'), { symbol: mdSym, ratio });
+    else if (mdView.symbol !== mdSym) mdView.load(mdSym, ratio);
+    mdView.setBenchTemperatureK(T + 273.15);
+    mdView.update(); mdView.render();
+    const st = mdView.state();
+    $('mdNote').textContent = `MD thermostat ${st.Ttarget.toFixed(0)} K (bench ${(T + 273.15).toFixed(0)} K x ${ratio.toFixed(2)}); measured ${st.T.toFixed(0)} K. Slab ${st.liquid ? 'liquid (atoms have diffused)' : 'solid'}; mean-squared displacement ${st.msd.toFixed(1)} A^2. Colour: blue near its lattice site, orange far from it.${sel.value === 'Fe-C' ? ' Pure iron (bcc, non-magnetic EAM): carbon, the ferrite-austenite change and the Fe-C liquidus are not in this model yet.' : ''}`;
+  }
+  bench3d.update({ TC: T, meltFrac: liq, power_kW: P / Math.max(0.1, Number($('p').max)) * 8 });
+  bench3d.render();
+  const solidusC = cur.mat.kind === 'pure' ? cur.mat.TmC : cur.mat.kind === 'tabulated' ? interpRow(cur.mat, x, 2) : cur.mat.kind === 'feC' ? solidusT(x) : SYSTEMS[cur.mat.system].eutectic.TE;
+  micro.update({ simSeconds: sim, TK: T + 273.15, TrefK: solidusC + 273.15, liquid: liq > 0.02 });
+  micro.draw();
+  const ms = micro.stats();
+  $('microNote').textContent = `Potts model, 2D: ${ms.grains} grains, mean area ${ms.meanArea.toFixed(1)} sites, ${ms.mcs} Monte Carlo steps since solidification. Grains coarsen at a thermally activated rate (assumed Q = 0.8 eV), so slower cooling gives coarser grains. Size scale is not in micrometres.`;
+  requestAnimationFrame(frame);
+}
+
+sel.addEventListener('change', load);
+$('x').addEventListener('input', () => { $('xOut').textContent = `${Number($('x').value).toFixed(1)} ${cur.unit}`; });
+$('p').addEventListener('input', () => { $('pOut').textContent = `${Number($('p').value).toFixed(2)} kW`; });
+$('s').addEventListener('input', () => { $('sOut').textContent = `${$('s').value} s/s`; });
+$('reset').addEventListener('click', reset);
+$('sOut').textContent = `${$('s').value} s/s`;
+load();
+requestAnimationFrame(frame);

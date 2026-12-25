@@ -36,12 +36,8 @@ export const ELEMENTS = {
 export const IRON = {
   // Latent heat of fusion of Fe, kJ/kg. 13.81 kJ/mol / 55.845 g/mol.
   latentFusion_kJkg: 247.3,
-  // Solid heat capacity at 298 K, kJ/(kg K), and its slope with T (C), approximate.
-  // Known error (Opus review): the linear slope underestimates the solid enthalpy by
-  // ~12-21% between 727 and 1538 C, because the Curie peak at 770 C and transformation
-  // heats are omitted. Disclosed in README; not tuned to hide it.
-  cpSolid298_kJkgK: 0.449,
-  cpSolidSlope_kJkgKperC: 0.00019,
+  // Solid heat capacity is no longer a linear slope: it comes from the physics model in
+  // ts/typed/feCp.ts (Debye + electronic + Hillert-Jarl magnetic), see REFERENCES.md [R12].
   // Liquid heat capacity, kJ/(kg K), approximate (about 46 J/(mol K)).
   cpLiquid_kJkgK: 0.824,
 };

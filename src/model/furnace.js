@@ -21,6 +21,8 @@
 // of the heat to melt) is neglected. See REFERENCES.md [R3], [R4].
 
 import { IRON } from '../data/elements.js';
+// Solid enthalpy from the physics Cp model (ts/typed/feCp.ts, built to dist/).
+import { solidEnthalpyKJkg, solidTemperatureC } from '../../dist/typed/enthalpy.js';
 import { solidusT, liquidusT } from './feC.js';
 
 const SIGMA = 5.670374419e-8; // W m^-2 K^-4
@@ -35,18 +37,12 @@ export const DEFAULTS = {
 
 const KELVIN = 273.15;
 
-// Solid sensible enthalpy above 25 C, kJ/kg.
-function hSolid(TC) {
-  const u = TC - 25;
-  return IRON.cpSolid298_kJkgK * u + 0.5 * IRON.cpSolidSlope_kJkgKperC * u * u;
-}
+// Solid sensible enthalpy above 25 C, kJ/kg, from the physics Cp model.
+// Its validity is tested only to 900 K; above that the value is extrapolated.
+function hSolid(TC) { return solidEnthalpyKJkg(TC); }
 
-// Inverse of hSolid (valid for any H where the discriminant is positive).
-function tSolidFromH(H) {
-  const b = IRON.cpSolid298_kJkgK, k = IRON.cpSolidSlope_kJkgKperC;
-  const u = (-b + Math.sqrt(b * b + 2 * k * H)) / k;
-  return 25 + u;
-}
+// Inverse of hSolid.
+function tSolidFromH(H) { return solidTemperatureC(H); }
 
 // Breakpoints for a composition x (wt% C).
 function breakpoints(x) {

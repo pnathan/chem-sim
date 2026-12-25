@@ -5,6 +5,10 @@ import { wtPctToAtPctC } from './model/lattice.js';
 import { createBench } from './render/bench.js';
 import { createAtomsView } from './render/atomsView.js';
 import { createPhaseDiagram } from './render/phaseDiagram.js';
+import { createMicroView, grainCountFromRate } from './render/microView.js';
+import { materialState } from './model/materialState.js';
+import { createColonyView } from './render/colonyView.js';
+import { msAndrews, ae3Andrews } from './model/steelAlloy.js';
 
 const SIM_DT = 0.05;          // s, explicit Euler step (thermal time constant ~30 s)
 const MAX_STEPS_PER_FRAME = 600;
@@ -14,13 +18,16 @@ const el = {
   carbon: $('carbon'), xOut: $('xOut'), power: $('power'), powerOut: $('powerOut'),
   speed: $('speed'), speedOut: $('speedOut'), pause: $('pause'), reset: $('reset'),
   tC: $('tC'), time: $('time'), pnet: $('pnet'), liq: $('liq'), region: $('region'),
-  cls: $('cls'), at: $('at'), bar: $('bar'), phases: $('phases'),
+  cls: $('cls'), at: $('at'), hv: $('hv'), ms: $('ms'), ae3: $('ae3'), bar: $('bar'), phases: $('phases'),
   latticeNote: $('latticeNote'), benchView: $('benchView'), atoms: $('atoms'), pd: $('pd'),
 };
 
 const bench = createBench(el.benchView);
 const atoms = createAtomsView(el.atoms);
 const diagram = createPhaseDiagram(el.pd);
+const micro = createMicroView(document.getElementById('micro'));
+const colony = createColonyView(document.getElementById('colony'));
+const hist = [];   // {t, TC} samples for the cooling-rate estimate
 
 // Accept ?C=<wt% carbon> from the alloy lab so a catalogue entry loads into the bench.
 const qC = new URLSearchParams(location.search).get('C');
@@ -37,7 +44,7 @@ const LATTICE_TEXT = {
   bcc: 'α-Fe, body-centred cubic (2 atoms/cell). Carbon is nearly insoluble (≤0.022 wt%).',
   fcc: 'γ-Fe (austenite), face-centred cubic (4 atoms/cell). Dots are C on octahedral sites; occupancy = at% C per Fe site.',
   liquid: 'Liquid: no long-range order. Shown with random displacements; lattice spacing is schematic.',
-  cementite: 'Fe3C (cementite) is orthorhombic (Pnma, 12 Fe + 4 C per cell). Not drawn.',
+  cementite: 'Fe3C (cementite), orthorhombic Pnma, 12 Fe + 4 C per cell. Drawn from CMU Structure Type 055 (one refinement; not checked against the CIF).',
 };
 
 function reset() {
@@ -67,6 +74,11 @@ function renderReadout({ TC, eq, liquid, pnet }) {
   el.region.textContent = eq.region;
   el.cls.textContent = classifyComposition(x);
   el.at.textContent = `${wtPctToAtPctC(x).toFixed(2)} %`;
+  el.hv.textContent = hardnessEstimate(TC, eq);
+  const ae3 = ae3Andrews({ C: x, Mn: Number($('mn').value), Cr: Number($('cr').value), Ni: Number($('ni').value), Mo: Number($('mo').value), Si: Number($('si').value), V: Number($('v').value), Cu: Number($('cu').value) });
+  el.ae3.textContent = `${ae3.value.toFixed(0)} °C${ae3.extrapolated ? ' (C above 0.6: extrapolated)' : ''}`;
+  const ms = msAndrews({ C: x, Mn: Number($('mn').value), Cr: Number($('cr').value), Ni: Number($('ni').value), Mo: Number($('mo').value) });
+  el.ms.textContent = `${ms.value.toFixed(0)} °C ± ${ms.sigma.toFixed(0)}${ms.extrapolated ? ' (outside fitted range: ' + ms.outside.join(', ') + ')' : ''}`;
 
   el.bar.innerHTML = '';
   el.phases.innerHTML = '';
@@ -84,9 +96,9 @@ function renderReadout({ TC, eq, liquid, pnet }) {
   }
 
   // Dominant phase sets the lattice shown in the inset.
-  const dominant = eq.phases.reduce((a, b) => (b.fraction > a.fraction ? b : a));
-  const kind = LATTICE_OF[dominant.name] ?? 'bcc';
-  atoms.build(kind === 'cementite' ? 'cementite' : kind, x);
+  // Atomic view reads the lattice from the same molecule-level state as the microscope view.
+  const kind = materialState(x, TC).lattice;
+  atoms.build(kind, x);
   el.latticeNote.textContent = LATTICE_TEXT[kind] ?? '';
 }
 
@@ -99,6 +111,9 @@ function frame(now) {
   }
   const d = derive();
   renderReadout(d);
+  hist.push({ t: state.t, TC: d.TC });
+  if (hist.length > 4000) hist.shift();
+  drawMicro(d);
   bench.update({ TC: d.TC, meltFrac: d.liquid, power_kW: Number(el.power.value) });
   diagram.draw({ x, TC: d.TC });
   bench.render();
@@ -106,7 +121,51 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+// Hardness estimate by the rule of mixtures over the equilibrium phases.
+// Phase hardness values are RECALLED LITERATURE ORDERS OF MAGNITUDE, not measured here
+// and not yet checked against a source. The output is labelled as an estimate.
+const HV = { ferrite: 90, pearlite: 230, austenite: 200 };
+function hardnessEstimate(TC, eq) {
+  if (eq.region.startsWith('Liquid')) return 'n/a (liquid)';
+  if (TC >= 727) return `~${HV.austenite} (austenite, est.)`;
+  const alpha = eq.phases.find((p) => p.name === 'alpha')?.fraction ?? 0;
+  const fe3c = eq.phases.find((p) => p.name === 'Fe3C')?.fraction ?? 0;
+  const hv = alpha * HV.ferrite + fe3c * 600 + (1 - alpha - fe3c) * HV.pearlite;
+  return `~${Math.round(hv)} (rule of mixtures, unverified)`;
+}
+
+// Cooling rate over the last 10 simulated seconds, K/s (positive when cooling).
+function coolingRate() {
+  const now = hist[hist.length - 1];
+  if (!now) return 0;
+  for (let i = hist.length - 1; i >= 0; i--) {
+    if (now.t - hist[i].t >= 10) return Math.max(0, (hist[i].TC - now.TC) / (now.t - hist[i].t));
+  }
+  return 0;
+}
+
+// Microstructure view driven by the bench state (see render/microView.js for what is and is not modelled).
+function drawMicro({ TC, eq, liquid }) {
+  colony.draw(Number($('hold').value));
+  const rate = coolingRate();
+  if (liquid > 0.999) { micro.draw({ mode: 'liquid' }); return; }
+  // Both views read the same molecule-level state (src/model/materialState.js).
+  const ms = materialState(x, TC);
+  const grains = grainCountFromRate(rate);
+  const label = `x = ${x.toFixed(2)} wt% C · ${TC.toFixed(0)} °C · cooling ${rate.toFixed(2)} K/s`;
+  if (TC >= 727) {
+    micro.draw({ mode: 'austenite', grains, seed: 7, label });
+    return;
+  }
+  const ferriteFrac = ms.proeutectoidFerrite;
+  const undercooling = Math.max(10, 727 - TC);
+  const spacingPx = Math.min(12, 2 + 80 / undercooling * 4);   // lamellae spacing ~ 1/undercooling (illustrative)
+  micro.draw({ mode: 'transformed', grains, ferriteFrac, spacingPx, seed: 7, label });
+}
+
 // Controls
+$('hold').addEventListener('input', () => { $('holdOut').textContent = `${$('hold').value} °C`; });
+for (const id of ['mn', 'cr', 'ni', 'mo', 'si', 'v', 'cu']) $(id).addEventListener('input', () => { $(id + 'Out').textContent = Number($(id).value).toFixed(2); });
 el.carbon.addEventListener('input', () => { el.xOut.textContent = `${Number(el.carbon.value).toFixed(2)} wt% C`; });
 el.power.addEventListener('input', () => { el.powerOut.textContent = `${Number(el.power.value).toFixed(1)} kW`; });
 el.speed.addEventListener('input', () => { el.speedOut.textContent = `${el.speed.value} s/s`; });
