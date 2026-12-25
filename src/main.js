@@ -7,6 +7,7 @@ import { createAtomsView } from './render/atomsView.js';
 import { createPhaseDiagram } from './render/phaseDiagram.js';
 import { createMicroView, grainCountFromRate } from './render/microView.js';
 import { materialState } from './model/materialState.js';
+import { createColonyView } from './render/colonyView.js';
 import { msAndrews, ae3Andrews } from './model/steelAlloy.js';
 
 const SIM_DT = 0.05;          // s, explicit Euler step (thermal time constant ~30 s)
@@ -25,6 +26,7 @@ const bench = createBench(el.benchView);
 const atoms = createAtomsView(el.atoms);
 const diagram = createPhaseDiagram(el.pd);
 const micro = createMicroView(document.getElementById('micro'));
+const colony = createColonyView(document.getElementById('colony'));
 const hist = [];   // {t, TC} samples for the cooling-rate estimate
 
 // Accept ?C=<wt% carbon> from the alloy lab so a catalogue entry loads into the bench.
@@ -144,6 +146,7 @@ function coolingRate() {
 
 // Microstructure view driven by the bench state (see render/microView.js for what is and is not modelled).
 function drawMicro({ TC, eq, liquid }) {
+  colony.draw(Number($('hold').value));
   const rate = coolingRate();
   if (liquid > 0.999) { micro.draw({ mode: 'liquid' }); return; }
   // Both views read the same molecule-level state (src/model/materialState.js).
@@ -161,6 +164,7 @@ function drawMicro({ TC, eq, liquid }) {
 }
 
 // Controls
+$('hold').addEventListener('input', () => { $('holdOut').textContent = `${$('hold').value} °C`; });
 for (const id of ['mn', 'cr', 'ni', 'mo', 'si', 'v', 'cu']) $(id).addEventListener('input', () => { $(id + 'Out').textContent = Number($(id).value).toFixed(2); });
 el.carbon.addEventListener('input', () => { el.xOut.textContent = `${Number(el.carbon.value).toFixed(2)} wt% C`; });
 el.power.addEventListener('input', () => { el.powerOut.textContent = `${Number(el.power.value).toFixed(1)} kW`; });

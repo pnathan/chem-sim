@@ -126,6 +126,13 @@
       <p class="note">Grain layout and lamellae are procedural. Grain count follows a qualitative cooling-rate trend; phase fractions come from the lever rule. Not a calibrated microstructure.</p>
     </div>
     <div class="panel">
+      <h2>Pearlite colony (true scale)</h2>
+      <label>Isothermal hold temperature <output id="holdOut">650 °C</output></label>
+      <input id="hold" type="range" min="450" max="725" step="1" value="650">
+      <canvas id="colony" style="width:100%;height:220px;display:block;border-radius:6px;margin-top:6px"></canvas>
+      <p class="note">Lamellae at the measured spacing S = 8.02/ΔT µm for an isothermal hold (data are from isothermal tests); cementite share from the lever rule. In real cooling, pearlite forms at the temperature where the cooling path crosses the transformation curve; that needs kinetics, which are not modelled here, so this control is separate from the bench temperature.</p>
+    </div>
+    <div class="panel">
       <h2>Fe-C phase diagram (approx.)</h2>
       <canvas id="pd"></canvas>
       <p class="note">Orange trail = this charge's path. Lines are linearized; see REFERENCES.md [R5].</p>
