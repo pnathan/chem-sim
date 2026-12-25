@@ -26,3 +26,29 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
 ## M5. Remaining catalogue alloys on the bench
 - Cu-Sn, Al-Si, brass, steels with alloy elements: each needs its own assessed thermodynamics.
 - Acceptance: per system, a validated diagram and bench behaviour, or an explicit "catalogue only" label.
+
+## Unblock plan (Opus review, 2026-12-25)
+
+### A. Curie-region Cp gap (M2)
+- Cause (likely): the magnetic term keeps only the closed-form three-term Inden-type expression. Residuals against Haas & Chase (1989) with the full series (n = 15) are -1.2 % at 1000 K and -0.1 % at 1040 K; the three-term form gives -3.8 % and -15 %.
+- Not done: the higher-order series coefficients are not verified here, so the full series is NOT implemented yet. Next: obtain the Hillert & Jarl (1978) or Inden (1981) series from a primary source.
+- Circularity: Haas & Chase use the same functional form, so agreement at 1040 K is not independent validation. Exclude +/-10 K around Tc and pre-declare that window.
+- Sources disagree near Tc (Desai 83.8, Haas & Chase 70.6 J/mol K at 1043 K). A +/-2 % band is not meaningful there. A real test needs primary calorimetry cited in those compilations.
+- Not the cause: Cp - Cv (about 1.6 J/mol K at 1040 K). Do not make beta temperature-dependent (that is a hidden fit).
+- Separate: the 300 K miss (about -2.6 %) is not explained by this and remains open.
+
+### B. Measured Sn-Pb cooling curve (M1)
+- Searched: no measured Sn-Pb cooling curve found (web and Zenodo).
+- Candidates to check: student reports and lab practicals with digitised curves; Zenodo 8192179 (pure Sn fixed points, CC-BY) can check the arrest code for Sn, not Sn-Pb.
+- Fallback: a specified lab measurement (100 g Sn63Pb37, thermocouples at melt, wall and ambient, Sn calibration, three runs, acceptance arrest at 183 +/-1.5 C and plateau duration within 10 % of a prediction made beforehand). Needs a person with the equipment and lead-handling precautions. Requires a crucible heat-capacity term and convection in the model first.
+
+### C. Energetics and kinetics for the microscope view (M3)
+- Minimal model: pearlite growth from a driving force dG ~ dH dT / T_E, Zener spacing S = 2 S_c, carbon-diffusion-controlled boundary growth, Avrami fraction. Inputs measured: T_E, dH, carbon diffusivity, grain size.
+- Reachable: Seo, Bhadeshia & Suh (2015) pearlite growth law (phase-trans.msm.cam.ac.uk/2015/pearlite.pdf); Brown & Ridley growth points to digitise as a held-out test. HAL hal-03474136 (0.82C steel TTT and CCT) for spacing and time.
+- Weakest: interfacial energy and nucleation rate; nucleation must be calibrated and labelled.
+- Order: growth rate first, then spacing, then TTT. Grain count stays labelled a trend until nucleation is calibrated.
+
+### Ranked next actions
+1. Obtain the full Hillert–Jarl/Inden series from a primary source; re-run the Haas & Chase comparison with the pre-declared exclusion window.
+2. Fetch Seo (2015) and implement the pearlite growth rate, tested on digitised Brown & Ridley points.
+3. Sn-Pb measurement, which needs a person with lab access.
