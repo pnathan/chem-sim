@@ -64,7 +64,10 @@
       <label>Cr <output id="crOut">0.00</output></label><input id="cr" type="range" min="0" max="5" step="0.05" value="0">
       <label>Ni <output id="niOut">0.00</output></label><input id="ni" type="range" min="0" max="5" step="0.05" value="0">
       <label>Mo <output id="moOut">0.00</output></label><input id="mo" type="range" min="0" max="2" step="0.05" value="0">
-      <small class="note">Affects only the martensite-start readout (Andrews 1965, empirical). The phase model and furnace stay Fe-C.</small>
+      <label>Si <output id="siOut">0.00</output></label><input id="si" type="range" min="0" max="3" step="0.05" value="0">
+      <label>V <output id="vOut">0.00</output></label><input id="v" type="range" min="0" max="1" step="0.05" value="0">
+      <label>Cu <output id="cuOut">0.00</output></label><input id="cu" type="range" min="0" max="2" step="0.05" value="0">
+      <small class="note">Affects only the Ae3 and martensite-start readouts (Andrews 1965, empirical). The phase model and furnace stay Fe-C.</small>
       <div style="margin-top:8px"><button id="reset">Reset charge (room temp)</button></div>
     </div>
     <div class="panel">
@@ -106,6 +109,7 @@
         <dt>Composition class</dt><dd id="cls">–</dd>
         <dt>Carbon, at%</dt><dd id="at">–</dd>
         <dt>Hardness, est. (HV)</dt><dd id="hv">–</dd>
+        <dt>Ae3, Andrews (empirical)</dt><dd id="ae3">–</dd>
         <dt>Martensite start, Ms</dt><dd id="ms">–</dd>
       </dl>
       <div class="phase-bar" id="bar"></div>
