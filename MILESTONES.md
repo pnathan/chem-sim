@@ -14,7 +14,14 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
 - Acceptance: held-out Cp and enthalpy within the declared +/-2 % band over 300-900 K.
 - Current status: two known failures (Desai, JANAF), shown as `todo`.
 
-## M3. Microscope view tied to physics  [growth law implemented, structure only]
+## M3. Microscope view tied to physics  [growth law now compared with measurements]
+- RESULT (2026-12-25): pearlite growth law vs 14 digitised measured rates (Brown & Ridley 1969, Frye 1953; Seo Fig. 3), T = 866-985 K:
+  first run (before corrections) 5-8x too low at every point (ratios 0.12-0.20); after two parameter-free corrections
+  (lever-rule lamellar thicknesses from crystal densities; atom-fraction compositions) ratios 0.35-0.59, all within a factor of 3.
+- Remaining under-prediction (1.7-2.9x) is consistent with the two approximations left: linear Acm boundary (about 1.6x) and the
+  dilute-limit carbon diffusivity.
+- Pearlite spacing is now the measured S = 8.02/dT; a true-scale colony view shows it (isothermal hold only; kinetics for the cooling
+  path are not modelled).
 - Seo, Bhadeshia & Suh (2015) eq. (1) read from the page image; implemented in src/model/pearlite.js.
 - Opus review (2026-12-25) found and fixed: s is dimensionless (1), not a length; S_C from eq. 7.
 - Known factors NOT applied: equal lamellae (about 2.5x low), linear boundaries (about 1.6x low), mole vs wt% (about 17 %).
