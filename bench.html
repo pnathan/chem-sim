@@ -54,7 +54,7 @@
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">
     <div><h2>Atoms</h2><canvas id="atoms" style="height:240px"></canvas><p class="muted" id="atomNote"></p></div>
     <div id="mdwrap" style="display:none;grid-column:1 / span 2"><h2>Molecular dynamics (Morse pair potential)</h2><canvas id="md" style="height:260px"></canvas><p class="muted" id="mdNote"></p></div>
-    <div><h2>Grains (illustrative)</h2><canvas id="micro" style="height:240px"></canvas><p class="muted">Grain layout is procedural; count follows a cooling-rate trend, not a calibrated law.</p></div>
+    <div><h2>Grains (Potts model)</h2><canvas id="micro" style="height:240px;image-rendering:pixelated"></canvas><p class="muted" id="microNote"></p></div>
   </div>
   <p class="muted">Cooling curve from the bench model. A flat stretch at a metal's melting point, or at a eutectic, is the arrest where latent heat is absorbed or released at constant temperature.</p>
 </section>

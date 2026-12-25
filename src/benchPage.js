@@ -9,7 +9,7 @@ import { createAtomsView } from './render/atomsView.js';
 import { createBench } from './render/bench.js';
 import { createMdView } from './render/mdView.js';
 import { MD_METALS, SLAB_MELT_RATIO, morsePotential } from './data/morsePotentials.js';
-import { createMicroView, grainCountFromRate } from './render/microView.js';
+import { createPottsView } from './render/pottsView.js';
 import { latticeAt } from './model/materialState.js';
 import { solidusT, liquidusT } from './model/feC.js';
 
@@ -30,7 +30,7 @@ sel.value = 'Sn-Pb';
 
 let cur, x, state; const hist = []; const canvas = $('curve');
 const atoms = createAtomsView($('atoms'));
-const micro = createMicroView($('micro'));
+const micro = createPottsView($('micro'));
 const bench3d = createBench($('macro'));
 // Live MD is available for Cu only (Morse pair potential, verified parameters). Bench temperature is mapped to the MD thermostat with a
 // visual calibration: the 256-atom free-surface slab starts to diffuse near 1400 K and runs away by 1600 K in this model, so the MD target
@@ -180,8 +180,11 @@ function frame(now) {
   }
   bench3d.update({ TC: T, meltFrac: liq, power_kW: P / Math.max(0.1, Number($('p').max)) * 8 });
   bench3d.render();
-  if (isLiquid) micro.draw({ mode: 'liquid' });
-  else micro.draw({ mode: 'polycrystal', grains: grainCountFromRate(coolingRate()), seed: 7, label: `${cur.mat.name}, ${T.toFixed(0)} C` });
+  const solidusC = cur.mat.kind === 'pure' ? cur.mat.TmC : cur.mat.kind === 'tabulated' ? interpRow(cur.mat, x, 2) : cur.mat.kind === 'feC' ? solidusT(x) : SYSTEMS[cur.mat.system].eutectic.TE;
+  micro.update({ simSeconds: sim, TK: T + 273.15, TrefK: solidusC + 273.15, liquid: liq > 0.02 });
+  micro.draw();
+  const ms = micro.stats();
+  $('microNote').textContent = `Potts model, 2D: ${ms.grains} grains, mean area ${ms.meanArea.toFixed(1)} sites, ${ms.mcs} Monte Carlo steps since solidification. Grains coarsen at a thermally activated rate (assumed Q = 0.8 eV), so slower cooling gives coarser grains. Size scale is not in micrometres.`;
   requestAnimationFrame(frame);
 }
 

@@ -116,5 +116,5 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
 ### Microscope level: Potts grain growth (M3, started)
 - src/model/potts.js: 2D Potts model (Anderson, Srolovitz, Grest & Sahni 1984), 8 neighbours, zero-temperature Metropolis; grains coarsen by boundary-energy reduction.
 - Held-out check: mean grain area exponent 0.91 (seed 17, 160^2, MCS 40-360), band 0.8-1.1 declared from theory (ideal 1). Exploratory run gave 0.92 (seed 3).
-- NOT yet wired into the bench or the microscope view; the displayed grains are still the Voronoi illustration. Monte Carlo steps are not calibrated to seconds
+- Wired into bench.html (src/render/pottsView.js): reset to the fine as-solidified state while liquid; coarsens while solid at a thermally activated rate (ASSUMED K0 = 0.5 MCS/s at the solidus, Q = 0.8 eV recalled), so grain size depends on thermal history. Browser run (Al, cooled from the melt): 8463 grains -> 63 -> 47 and coarsening freezes as the charge cools. The Fe-C page (index.html) still uses the Voronoi illustration. Monte Carlo steps are not calibrated to seconds
   (needs a boundary mobility); grains here are 2D and do not yet derive from the atomic model.
