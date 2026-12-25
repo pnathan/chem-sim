@@ -88,6 +88,25 @@ A held-out test binds a model to a dataset and declares the pass band before the
 
 Current status (`npm test`): 34 passing, 2 known failures (the Fe Cp consistency and held-out tests above).
 
+## Atomic layer (interatomic potentials from the NIST repository)
+
+The molecule level runs molecular dynamics on tabulated embedded-atom (EAM) potentials, read from files published by the
+[NIST Interatomic Potentials Repository](https://www.ctcms.nist.gov/potentials/). Numbers are held to a standing target of +/-10 % of measurement.
+Experimental reference values are recalled handbook values unless stated; static properties were mostly fitted by the potentials' authors (consistency
+checks); melting points, vacancy migration, carbon-in-iron tetragonality and similar are held out. Full tables and failures: `MILESTONES.md`.
+
+| System | Potential | Held-out result |
+|---|---|---|
+| Cu | Mishin et al. 2001 | melting 1275-1400 K vs 1358 K; self-diffusion Q 1.96 vs 2.04 eV |
+| Al | Mendelev et al. 2008 | melting 900-970 K vs 933 K |
+| Fe (bcc) | Mendelev et al. 2003 #5 | melting 1900-2000 K vs 1811 K (+7.7 %) |
+| Fe-C | Hepburn & Ackland 2008 | martensite c/a slope 0.046-0.048 per wt% C vs 0.045; carbon migration barrier 0.68 vs 0.85 eV (fails) |
+| Cu-Zn | Clement & Auger 2022 | alpha-brass lattice constant within 1 % (consistency only) |
+| Ag, Au, Ni, Pd, Pt, Pb, Mo, Ta, W | Zhou et al. 2004 | static properties within 10 % (consistency); melting under test |
+
+Known failures are kept visible: the Zhou aluminium melts at about 600 K (measured 933 K); the Morse pair potentials (still used for Ni) fail vacancy and melting checks;
+the Fe potentials contain no austenite or magnetism; tin, lead-tin and bronze need a different (MEAM) engine that is not built.
+
 ## Metal bench coverage (`bench.html`)
 
 | Material | Source of its melting behaviour | Status |
