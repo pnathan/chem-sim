@@ -108,11 +108,11 @@ export const ALLOYS = [
 
   // ---- Bronze ----
   { id: 'bz88', name: 'Tin bronze 88/12 (bell or gun-type)', family: 'bronze', designation: 'Cu-12 Sn', comp: 'Cu 88, Sn 12', system: 'CuSn', x: 12, bench: null,
-    status: 'lit', melt: 'liquidus not given by the NIST invariant table; read it from a full Cu-Sn diagram',
+    status: 'lit', melt: 'liquidus about 976 C, solidus about 819 C (digitised from the NIST calculated Cu-Sn diagram)',
     cook: 'Melt under charcoal at 1050-1100 C; pour promptly to limit segregation. Cast structure shows coring unless homogenised.',
     uses: 'Bells, bearings, statuary.', src: ['S-NIST-CUSN', 'S-GETTY-BRONZE'] },
   { id: 'phbz', name: 'Phosphor bronze C51000', family: 'bronze', designation: 'UNS C51000', comp: 'Cu balance, Sn 4.2-5.8, P 0.03-0.35 (memory)', system: 'CuSn', x: 5, bench: null,
-    status: 'memory', melt: 'about 1000-1050 C (memory)',
+    status: 'memory', melt: 'liquidus about 1048 C, solidus about 912 C at 5 wt% Sn (digitised from the NIST calculated diagram)',
     cook: 'Add phosphorus last as a Cu-P master alloy to deoxidise. Melt under charcoal.',
     uses: 'Springs and electrical contacts.', src: ['S-CDA', 'S-NIST-CUSN'] },
   { id: 'gunmetal', name: 'Gunmetal (red bronze, 88-10-2)', family: 'bronze', designation: 'Cu 88, Sn 10, Zn 2 (memory)', comp: 'Cu 88, Sn 10, Zn 2', system: 'CuSn', x: 10, bench: null,

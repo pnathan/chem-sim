@@ -114,3 +114,53 @@ test('Zn, Ni, Cr, Mn, Mo, V, Si thermal inputs match NIST-JANAF', () => {
     close(m.latent_kJkg[sym] * r.M / 1000, r.dH, 1e-6);
   }
 });
+
+import { cuZnMaterial } from '../src/model/eutecticBench.js';
+import { CUZN } from '../src/data/cuZnLiquidus.js';
+
+// Cu-Zn liquidus/solidus digitised from the DoITPOMS diagram (+/-3 C). Consistency checks only.
+test('Cu-Zn table: pure Cu end is the melting point; liquidus >= solidus and both fall with Zn', () => {
+  assert.ok(Math.abs(CUZN.table[0][1] - 1084.6) < 1e-9);
+  let prevL = Infinity, prevS = Infinity;
+  for (const [x, L, S] of CUZN.table) {
+    assert.ok(L >= S, `x=${x}`);
+    assert.ok(L <= prevL && S <= prevS, `monotone at x=${x}`);
+    prevL = L; prevS = S;
+  }
+});
+test('Cu-Zn 70/30: melting window 915-945 C from the digitised diagram; plateau-free (a lens, not a point)', () => {
+  const m = cuZnMaterial();
+  const Hs = enthalpyFromT(m, 915, 30), Hl = enthalpyFromT(m, 945, 30);
+  assert.ok(Hl > Hs);
+  close(temperatureFromEnthalpy(m, (Hs + Hl) / 2, 30), 930, 1e-6);
+  close(liquidFractionFromEnthalpy(m, Hs, 30), 0, 1e-12);
+  close(liquidFractionFromEnthalpy(m, Hl, 30), 1, 1e-12);
+});
+test('Cu-Zn round trip', () => {
+  const m = cuZnMaterial();
+  for (const x of [5, 20, 30, 36]) for (const T of [200, 800, 1000, 1150]) close(temperatureFromEnthalpy(m, enthalpyFromT(m, T, x), x), T, 1e-6);
+});
+
+import { cuSnMaterial } from '../src/model/eutecticBench.js';
+import { CUSN } from '../src/data/cuSnLiquidus.js';
+import { SYSTEMS } from '../src/data/systems.js';
+
+// The digitised Cu-Sn table ends at the (Cu) limit at the peritectic. CAUTION: the last row (14.3 wt% Sn, 796 C) was set from the
+// NIST invariant table, so this endpoint check is circular. The independent evidence is the raw pixel read near that point
+// (solidus 786 C at 85.7 mass % Cu and 797 C at 85 mass % Cu, liquidus 947 C), which brackets 796 C. Band +/-2 wt% Sn, +/-8 C.
+test('digitised Cu-Sn solidus end matches the NIST invariant table (14.30 wt% Sn, 796.0 C)', () => {
+  const inv = SYSTEMS.CuSn.invariants.find((i) => i.name === 'L + (Cu) -> beta');
+  const last = CUSN.table[CUSN.table.length - 1];
+  console.log(`  digitised end: ${last[0]} wt% Sn, solidus ${last[2]} C; NIST invariant: ${inv.x[0]} wt% Sn, ${inv.T} C`);
+  assert.ok(Math.abs(last[0] - inv.x[0]) <= 2);
+  assert.ok(Math.abs(last[2] - inv.T) <= 8);
+});
+test('Cu-Sn table: both curves fall with Sn, liquidus >= solidus; 88/12 melting window 819-976 C', () => {
+  let pl = Infinity, ps = Infinity;
+  for (const [x, L, S] of CUSN.table) { assert.ok(L >= S && L <= pl && S <= ps, `x=${x}`); pl = L; ps = S; }
+  const m = cuSnMaterial();
+  const Hs = enthalpyFromT(m, 819, 12), Hl = enthalpyFromT(m, 976, 12);
+  assert.ok(Hl > Hs);
+  close(liquidFractionFromEnthalpy(m, Hs, 12), 0, 1e-12);
+  close(liquidFractionFromEnthalpy(m, Hl, 12), 1, 1e-12);
+});

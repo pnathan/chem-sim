@@ -77,6 +77,20 @@ A held-out test binds a model to a dataset and declares the pass band before the
 
 Current status (`npm test`): 34 passing, 2 known failures (the Fe Cp consistency and held-out tests above).
 
+## Metal bench coverage (`bench.html`)
+
+| Material | Source of its melting behaviour | Status |
+|---|---|---|
+| Pure Cu, Al, Zn, Ni, Cr, Mn, Mo, V, Si | NIST-JANAF tables (cp, heat of fusion, liquid cp) | Checked; Mn solid-state transitions not modelled |
+| Pure Pb | JANAF excerpts | Checked |
+| Pure Sn | WebElements (secondary); JANAF Sn page not found | Partly checked |
+| Sn-Pb, Al-Si | Straight-line eutectic model; invariants match NIST calc (Sn-Pb) and a Cambridge-cited assessment (Al-Si) | Cooling shape not validated |
+| Cu-Zn (0-37 wt% Zn) | Liquidus/solidus digitised from the DoITPOMS diagram | +/-3 C pixel accuracy; figure accuracy unstated |
+| Cu-Sn (0-14.3 wt% Sn) | Liquidus/solidus digitised from the NIST calculated diagram | Calculated diagram, +/-3 C pixel accuracy |
+| Fe-C | `index.html` furnace (physics heat capacity, known 2-5 % low) | See known failures above |
+
+Alloy heat values are composition-weighted from the pure metals; the enthalpy of mixing is ignored. No material has a measured cooling curve to validate against.
+
 ## Next steps, in order
 
 1. Resolve the eutectic arrest and the peritectic in `feC.js` and `furnace.js` so the melt fraction matches the lever rule.

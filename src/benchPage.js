@@ -1,6 +1,6 @@
 // Generic metal bench page: pure metals, Sn-Pb and Al-Si from src/model/eutecticBench.js.
 import {
-  SNPB_MATERIAL, ALSI_MATERIAL, pureMaterial, PURE_SYMBOLS,
+  SNPB_MATERIAL, ALSI_MATERIAL, pureMaterial, PURE_SYMBOLS, cuZnMaterial, cuSnMaterial,
   enthalpyFromT, temperatureFromEnthalpy, step, DEFAULTS_SNPB, liquidFractionFromEnthalpy,
 } from './model/eutecticBench.js';
 import { SYSTEMS } from './data/systems.js';
@@ -13,6 +13,8 @@ const MATERIALS = {};
 for (const s of PURE_SYMBOLS) MATERIALS[s] = { mat: pureMaterial(s), x0: 0, alloy: false };
 MATERIALS['Sn-Pb'] = { mat: SNPB_MATERIAL, x0: 61.9, alloy: true, unit: 'wt% Sn' };
 MATERIALS['Al-Si'] = { mat: ALSI_MATERIAL, x0: 12.6, alloy: true, unit: 'wt% Si', xMax: 30 };
+MATERIALS['Cu-Zn'] = { mat: cuZnMaterial(), x0: 30, alloy: true, unit: 'wt% Zn', xMax: 37 };
+MATERIALS['Cu-Sn'] = { mat: cuSnMaterial(), x0: 10, alloy: true, unit: 'wt% Sn', xMax: 14.3 };
 
 const sel = $('mat');
 for (const k of Object.keys(MATERIALS)) {
@@ -27,7 +29,7 @@ const micro = createMicroView($('micro'));
 // Structure shown for the charge: the element's own lattice (cubic only), or the matrix element for alloys.
 const CUBIC = { bcc: 'bcc', fcc: 'fcc', diamond: 'diamond' };
 function drawnStructure(c, xx) {
-  const sym = c.mat.kind === 'pure' ? c.mat.element : (xx <= SYSTEMS[c.mat.system].eutectic.xE ? SYSTEMS[c.mat.system].A : SYSTEMS[c.mat.system].B);
+  const sym = c.mat.kind === 'pure' ? c.mat.element : c.mat.kind === 'tabulated' ? c.mat.A : (xx <= SYSTEMS[c.mat.system].eutectic.xE ? SYSTEMS[c.mat.system].A : SYSTEMS[c.mat.system].B);
   const el = ELEMENTS[sym];
   const st = CUBIC[el.rtStructure] ?? null;
   return { sym, structure: st, a: el.a_pm, drawable: !!st && !!el.a_pm };
@@ -42,6 +44,7 @@ function coolingRate() {
 // Liquid-state upper temperature for the plot, and a power range that can reach it.
 function topC(m, xx) {
   if (m.kind === 'pure') return m.TmC + 150;
+  if (m.kind === 'tabulated') return m.table[0][1] + 100;
   const sys = SYSTEMS[m.system];
   return Math.max(sys.eutectic.TmA, sys.eutectic.TmB) + 100;
 }
@@ -52,9 +55,15 @@ function powerMax(m, xx) {
   return Math.max(0.1, Math.ceil((rad / p.coupling / 1000) * 1.6 * 20) / 20);
 }
 
+function interpRow(mat, xx, col) {
+  const r = mat.table;
+  if (xx <= r[0][0]) return r[0][col];
+  for (let i = 1; i < r.length; i++) if (xx <= r[i][0]) { const f = (xx - r[i - 1][0]) / (r[i][0] - r[i - 1][0]); return r[i - 1][col] + f * (r[i][col] - r[i - 1][col]); }
+  return r[r.length - 1][col];
+}
+
 function load() {
   cur = MATERIALS[sel.value];
-  const sys = cur.mat.kind === 'eutectic' ? SYSTEMS[cur.mat.system] : null;
   $('xrow').style.display = cur.alloy ? 'block' : 'none';
   if (cur.alloy) { $('x').max = cur.xMax ?? 100; $('x').value = cur.x0; $('xOut').textContent = `${Number($('x').value).toFixed(1)} ${cur.unit}`; }
   x = cur.alloy ? Number($('x').value) : 0;
@@ -69,6 +78,8 @@ function load() {
     rows.push(['Density (298 K)', `${el.density_kgm3} kg/m3`], ['Melting point', `${mat.TmC.toFixed(1)} C`],
       ['Cp solid', `${(mat.cpSolid_kJkgK[mat.element] * 1000).toFixed(0)} J/(kg K)`],
       ['Latent heat', `${mat.latent_kJkg[mat.element].toFixed(0)} kJ/kg`], ['Structure', el.rtStructure]);
+  } else if (mat.kind === 'tabulated') {
+    rows.push(['Liquidus', `${interpRow(mat, x, 1).toFixed(0)} C`], ['Solidus', `${interpRow(mat, x, 2).toFixed(0)} C`], ['Components', `${mat.A} - ${mat.B}`]);
   } else {
     const e = SYSTEMS[mat.system].eutectic;
     rows.push(['Eutectic', `${e.TE} C at ${e.xE} wt% ${SYSTEMS[mat.system].B}`], ['Components', `${SYSTEMS[mat.system].A} - ${SYSTEMS[mat.system].B}`]);
@@ -96,9 +107,13 @@ function draw() {
   const stepT = T1 > 1500 ? 500 : T1 > 700 ? 200 : 100;
   for (let T = 0; T <= T1; T += stepT) { ctx.beginPath(); ctx.moveTo(pad, py(T)); ctx.lineTo(w - 12, py(T)); ctx.stroke(); ctx.fillText(String(T), 8, py(T) + 4); }
   // reference line at the melting point or eutectic
-  const ref = cur.mat.kind === 'pure' ? cur.mat.TmC : SYSTEMS[cur.mat.system].eutectic.TE;
-  ctx.strokeStyle = 'rgba(111,179,255,0.6)'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(pad, py(ref)); ctx.lineTo(w - 12, py(ref)); ctx.stroke(); ctx.setLineDash([]);
-  ctx.fillStyle = '#9fc7ff'; ctx.fillText(`${ref.toFixed(1)} C ${cur.mat.kind === 'pure' ? 'melting point' : 'eutectic'}`, pad + 6, py(ref) - 5);
+  const refs = cur.mat.kind === 'pure' ? [[cur.mat.TmC, 'melting point']]
+    : cur.mat.kind === 'tabulated' ? [[interpRow(cur.mat, x, 1), 'liquidus'], [interpRow(cur.mat, x, 2), 'solidus']]
+    : [[SYSTEMS[cur.mat.system].eutectic.TE, 'eutectic']];
+  for (const [ref, lab] of refs) {
+    ctx.strokeStyle = 'rgba(111,179,255,0.6)'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(pad, py(ref)); ctx.lineTo(w - 12, py(ref)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#9fc7ff'; ctx.fillText(`${ref.toFixed(1)} C ${lab}`, pad + 6, py(ref) - 5);
+  }
   ctx.strokeStyle = '#ff8c50'; ctx.lineWidth = 1.8; ctx.beginPath();
   hist.forEach((s, i) => (i ? ctx.lineTo(px(s.t), py(s.T)) : ctx.moveTo(px(s.t), py(s.T)))); ctx.stroke(); ctx.lineWidth = 1;
 }

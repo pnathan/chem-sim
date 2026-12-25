@@ -8,6 +8,8 @@
 // cooling curves (milestone M1).
 import { SYSTEMS } from '../data/systems.js';
 import { ELEMENTS } from '../data/elements.js';
+import { CUZN } from '../data/cuZnLiquidus.js';
+import { CUSN } from '../data/cuSnLiquidus.js';
 
 const SIGMA = 5.670374419e-8;
 
@@ -82,12 +84,47 @@ export function pureMaterial(symbol) {
   };
 }
 
+// Cu-Zn (brass), copper-rich side 0-37 wt% Zn. Liquidus/solidus digitised from the DoITPOMS diagram; cp and latent
+// heat are composition-weighted from the Cu and Zn JANAF values above (an approximation: mixing enthalpy ignored).
+export function cuZnMaterial() {
+  const cu = pureMaterial('Cu'), zn = pureMaterial('Zn');
+  return {
+    name: 'Cu-Zn (brass, 0-37 wt% Zn)',
+    kind: 'tabulated',
+    A: 'Cu', B: 'Zn',
+    table: CUZN.table,
+    xMax: CUZN.xMax,
+    cpSolid_kJkgK: { Cu: cu.cpSolid_kJkgK.Cu, Zn: zn.cpSolid_kJkgK.Zn },
+    cpLiquid_kJkgK: { Cu: cu.cpLiquid_kJkgK.Cu, Zn: zn.cpLiquid_kJkgK.Zn },
+    latent_kJkg: { Cu: cu.latent_kJkg.Cu, Zn: zn.latent_kJkg.Zn },
+    status: `liquidus/solidus ${CUZN.status}; Cu and Zn heat values from JANAF; mixing enthalpy ignored`,
+  };
+}
+
+// Cu-Sn (bronze), copper-rich side 0-14.3 wt% Sn. Liquidus/solidus digitised from the NIST calculated diagram. Cu from JANAF;
+// Sn partly checked. Composition-weighted heat values; mixing enthalpy ignored.
+export function cuSnMaterial() {
+  const cu = pureMaterial('Cu'), sn = pureMaterial('Sn');
+  return {
+    name: 'Cu-Sn (bronze, 0-14.3 wt% Sn)',
+    kind: 'tabulated',
+    A: 'Cu', B: 'Sn',
+    table: CUSN.table,
+    xMax: CUSN.xMax,
+    cpSolid_kJkgK: { Cu: cu.cpSolid_kJkgK.Cu, Sn: sn.cpSolid_kJkgK.Sn },
+    cpLiquid_kJkgK: { Cu: cu.cpLiquid_kJkgK.Cu, Sn: sn.cpLiquid_kJkgK.Sn },
+    latent_kJkg: { Cu: cu.latent_kJkg.Cu, Sn: sn.latent_kJkg.Sn },
+    status: `liquidus/solidus ${CUSN.status}; Cu from JANAF, Sn partly checked; mixing enthalpy ignored`,
+  };
+}
+
 export const PURE_SYMBOLS = Object.keys(PURE_DATA);
 
 // Composition helpers. For a eutectic binary, x is wt% of component B (the system's right-hand element);
 // for a pure metal, x is ignored.
 function mix(mat, table, x) {
   if (mat.kind === 'pure') return table[mat.element];
+  if (mat.kind === 'tabulated') { const f = x / 100; return f * table[mat.B] + (1 - f) * table[mat.A]; }
   const sys = SYSTEMS[mat.system];
   const f = x / 100;
   return f * table[sys.B] + (1 - f) * table[sys.A];
@@ -96,8 +133,16 @@ function cpSolid(mat, x) { return mix(mat, mat.cpSolid_kJkgK, x); }
 function cpLiquid(mat, x) { return mix(mat, mat.cpLiquid_kJkgK, x); }
 function latent(mat, x) { return mix(mat, mat.latent_kJkg, x); }
 
+function interp(rows, x, col) {
+  if (x <= rows[0][0]) return rows[0][col];
+  for (let i = 1; i < rows.length; i++) {
+    if (x <= rows[i][0]) { const [x0, , ] = rows[i - 1]; const f = (x - x0) / (rows[i][0] - x0); return rows[i - 1][col] + f * (rows[i][col] - rows[i - 1][col]); }
+  }
+  return rows[rows.length - 1][col];
+}
 function breakpoints(mat, x) {
   if (mat.kind === 'pure') return { Ts: mat.TmC, TL: mat.TmC };
+  if (mat.kind === 'tabulated') return { Ts: interp(mat.table, x, 2), TL: interp(mat.table, x, 1) };
   const e = SYSTEMS[mat.system].eutectic;
   const xMax = SYSTEMS[mat.system].xRange[1];
   let Ts, TL;
