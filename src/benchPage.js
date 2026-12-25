@@ -4,6 +4,9 @@ import {
   enthalpyFromT, temperatureFromEnthalpy, step, DEFAULTS_SNPB, liquidFractionFromEnthalpy,
 } from './model/eutecticBench.js';
 import { SYSTEMS } from './data/systems.js';
+import { ELEMENTS } from './data/elements.js';
+import { createAtomsView } from './render/atomsView.js';
+import { createMicroView, grainCountFromRate } from './render/microView.js';
 
 const $ = (id) => document.getElementById(id);
 const MATERIALS = {};
@@ -18,6 +21,23 @@ for (const k of Object.keys(MATERIALS)) {
 sel.value = 'Sn-Pb';
 
 let cur, x, state; const hist = []; const canvas = $('curve');
+const atoms = createAtomsView($('atoms'));
+const micro = createMicroView($('micro'));
+
+// Structure shown for the charge: the element's own lattice (cubic only), or the matrix element for alloys.
+const CUBIC = { bcc: 'bcc', fcc: 'fcc', diamond: 'diamond' };
+function drawnStructure(c, xx) {
+  const sym = c.mat.kind === 'pure' ? c.mat.element : (xx <= SYSTEMS[c.mat.system].eutectic.xE ? SYSTEMS[c.mat.system].A : SYSTEMS[c.mat.system].B);
+  const el = ELEMENTS[sym];
+  const st = CUBIC[el.rtStructure] ?? null;
+  return { sym, structure: st, a: el.a_pm, drawable: !!st && !!el.a_pm };
+}
+function coolingRate() {
+  const now = hist[hist.length - 1];
+  if (!now) return 0;
+  for (let i = hist.length - 1; i >= 0; i--) if (now.t - hist[i].t >= 10) return Math.max(0, (hist[i].T - now.T) / (now.t - hist[i].t));
+  return 0;
+}
 
 // Liquid-state upper temperature for the plot, and a power range that can reach it.
 function topC(m, xx) {
@@ -39,8 +59,21 @@ function load() {
   if (cur.alloy) { $('x').max = cur.xMax ?? 100; $('x').value = cur.x0; $('xOut').textContent = `${Number($('x').value).toFixed(1)} ${cur.unit}`; }
   x = cur.alloy ? Number($('x').value) : 0;
   const pm = powerMax(cur.mat, x);
-  $('p').max = pm; $('p').step = pm > 2 ? 0.05 : 0.01; $('p').value = Math.min(pm * 0.4, pm);
+  $('p').max = pm; $('p').step = pm > 2 ? 0.05 : 0.01; $("p").value = Math.min(pm * 0.75, pm);
   $('pOut').textContent = `${Number($('p').value).toFixed(2)} kW`;
+  // Material properties readout (density from the element table; thermal values from the bench model).
+  const rows = [];
+  const mat = cur.mat;
+  if (mat.kind === 'pure') {
+    const el = ELEMENTS[mat.element];
+    rows.push(['Density (298 K)', `${el.density_kgm3} kg/m3`], ['Melting point', `${mat.TmC.toFixed(1)} C`],
+      ['Cp solid', `${(mat.cpSolid_kJkgK[mat.element] * 1000).toFixed(0)} J/(kg K)`],
+      ['Latent heat', `${mat.latent_kJkg[mat.element].toFixed(0)} kJ/kg`], ['Structure', el.rtStructure]);
+  } else {
+    const e = SYSTEMS[mat.system].eutectic;
+    rows.push(['Eutectic', `${e.TE} C at ${e.xE} wt% ${SYSTEMS[mat.system].B}`], ['Components', `${SYSTEMS[mat.system].A} - ${SYSTEMS[mat.system].B}`]);
+  }
+  $('props').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
   $('status').textContent = `Inputs: ${cur.mat.status}.${cur.mat.kind === 'eutectic' ? ' Eutectic matches NIST/Princeton invariants; cooling shape not validated.' : ''}`;
   reset();
 }
@@ -83,6 +116,20 @@ function frame(now) {
   $('reg').textContent = liq <= 0 ? 'solid' : liq >= 1 ? 'liquid' : 'melting / solidifying';
   $('t').textContent = `${Math.floor(state.t / 60)}:${String(Math.floor(state.t % 60)).padStart(2, '0')}`;
   draw();
+  const ds = drawnStructure(cur, x);
+  const isLiquid = liq >= 0.5;
+  if (ds.drawable) {
+    atoms.buildGeneric({ structure: ds.structure, a: ds.a, liquid: isLiquid });
+    $('atomNote').textContent = isLiquid
+      ? `Liquid ${ds.sym}: hard-sphere configuration, qualitative. ${cur.mat.kind === 'eutectic' ? 'Alloy shown as its matrix element only.' : ''}`
+      : `${ds.sym}: ${ds.structure}, a = ${ds.a} pm. ${cur.mat.kind === 'eutectic' ? 'Alloy shown as its matrix element only (schematic).' : ''}`;
+  } else {
+    atoms.buildGeneric({ structure: null, a: 0, liquid: false });
+    $('atomNote').textContent = `${ds.sym}: ${ELEMENTS[ds.sym].rtStructure}; this structure is not drawn here.`;
+  }
+  atoms.render(dt);
+  if (isLiquid) micro.draw({ mode: 'liquid' });
+  else micro.draw({ mode: 'polycrystal', grains: grainCountFromRate(coolingRate()), seed: 7, label: `${cur.mat.name}, ${T.toFixed(0)} C` });
   requestAnimationFrame(frame);
 }
 

@@ -42,12 +42,19 @@
     <dt>Liquid</dt><dd id="liq">-</dd>
     <dt>Elapsed (sim)</dt><dd id="t">-</dd>
   </dl>
+  <h2>Properties</h2>
+  <dl id="props"></dl>
   <p class="warn" id="status"></p>
 </aside>
 <section>
   <canvas id="curve"></canvas>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">
+    <div><h2>Atoms</h2><canvas id="atoms" style="height:240px"></canvas><p class="muted" id="atomNote"></p></div>
+    <div><h2>Grains (illustrative)</h2><canvas id="micro" style="height:240px"></canvas><p class="muted">Grain layout is procedural; count follows a cooling-rate trend, not a calibrated law.</p></div>
+  </div>
   <p class="muted">Cooling curve from the bench model. A flat stretch at a metal's melting point, or at a eutectic, is the arrest where latent heat is absorbed or released at constant temperature.</p>
 </section>
 </main>
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
 <script type="module" src="./src/benchPage.js"></script>
 </body></html>

@@ -75,7 +75,10 @@ export function createMicroView(canvas) {
     for (let y = 0; y < N_PX; y++) for (let x = 0; x < N_PX; x++) {
       const g = owner[y * N_PX + x];
       let r, gg, b;
-      if (opts.mode === 'austenite') {
+      if (opts.mode === 'polycrystal') {
+        const shade = 0.7 + 0.25 * ((g * 37) % 7) / 7;
+        r = 170 * shade; gg = 175 * shade; b = 182 * shade;
+      } else if (opts.mode === 'austenite') {
         const shade = 0.82 + 0.12 * ((g * 37) % 7) / 7;
         r = 150 * shade; gg = 170 * shade; b = 200 * shade;
       } else if (isFerrite[g]) {
