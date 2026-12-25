@@ -11,7 +11,14 @@ const T = Number(process.argv[2]), prodPs = Number(process.argv[3] || 40), model
 const dt = 0.2, psPerStep = (dt * INTERNAL_TIME_FS) / 1000, kB = 8.617333262e-5;
 // model: morse | eam (Mishin Cu) | zhou:<Symbol> (Zhou 2004 16-metal table). Melt-preparation temperature scales with the real melting point.
 let md, aLat, Tprep = 4500, nxy = 4;
-if (model.startsWith('zhou:')) {
+if (model.startsWith('file:')) {   // file:<path to single-element setfl / eam.fs>:<Symbol>
+  const [, path, sym] = model.split(':');
+  const raw = fs.readFileSync(path); const tb = parseSetfl((path.endsWith('.gz') ? zlib.gunzipSync(raw) : raw).toString('utf8'));
+  const E = tb.elements.find((e) => e.symbol === sym) || tb.elements[0]; aLat = E.a0 * 1.02;
+  nxy = Math.ceil((2.05 * tb.cutoff) / aLat);
+  md = new EamMD({ table: tb, element: E.symbol, nx: nxy, ny: nxy, nz: 2 * nxy, a: aLat, T: 300, seed: 11 });
+  Tprep = Number(process.argv[5] || 3.3 * T);
+} else if (model.startsWith('zhou:')) {
   const sym = model.slice(5);
   const tb = parseSetfl(zlib.gunzipSync(fs.readFileSync(new URL('../src/data/eam/Zhou04_16metals.eam.alloy.gz', import.meta.url))).toString('utf8'));
   const E = tb.elements.find((e) => e.symbol === sym); aLat = E.a0 * 1.02;

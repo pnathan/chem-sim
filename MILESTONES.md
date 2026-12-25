@@ -148,3 +148,14 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
 - Lattice constant vs Zn content (random alloy, 256 atoms): Cu 3.6345 A (+0.55 % vs 3.615), Cu-20Zn 3.6728 (+0.17 %), Cu-30Zn 3.6894 (-0.09 % vs recalled 3.6927). The size effect of Zn
   arises from the potential, not from a rule. Consistency check only (the authors likely targeted it); melting and mixing enthalpy NOT yet checked.
 - The file's header gives Zn as 'fcc' with lattice constant 0; Zn alone (hcp) is not modelled by this engine; only dilute-to-30 % substitutional alpha brass is.
+
+### Melting points of the EAM potentials (held out; solid-liquid coexistence, 4 temperatures x 40 ps, 2026-12-25)
+| Potential | Solid grows at | Melts at | Tm (model) | Measured | Error (midpoint) |
+|---|---|---|---|---|---|
+| Cu, Mishin 2001 | 1150, 1275 K | 1400, 1525 K | 1275-1400 K | 1358 K | about -1 % |
+| Al, Zhou 2004 | 450, 550 K | 650, 720 K | about 600 K | 933 K | -36 % (FAILS) |
+| Al, Mendelev 2008 | 850, 900 K | 970, 1030 K | 900-970 K | 933 K | +0.2 % |
+| Fe bcc, Mendelev 2003 #2 | 1650-1950 K | 2100 K+ | 1950-2100 K | 1811 K | +12 % (outside +/-10 %) |
+| Fe bcc, Mendelev 2003 #5 | 1800, 1900 K | 2000, 2100 K | 1900-2000 K | 1811 K | +7.7 % |
+| Cu, Morse (pair) | 1100-2150 K | 2400 K+ | 2150-2400 K | 1358 K | +67 % (FAILS) |
+- Static checks of Al (Mendelev) and Fe (#5) in tests/mendelev.test.mjs. Caveat for steels: these Fe potentials are bcc-only models; neither describes the bcc-fcc (ferrite-austenite) transformation, and magnetism is absent.
