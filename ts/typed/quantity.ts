@@ -5,7 +5,7 @@
 // Units. Each is a distinct literal type; there is no implicit conversion.
 export type Unit =
   | 'C' | 'K'                       // temperatures (conversions are explicit below)
-  | 'J/mol/K' | 'J/mol' | 'J/kg' | 'kJ/kg'
+  | 'J/mol/K' | 'J/mol' | 'kJ/mol' | 'J/kg' | 'kJ/kg'
   | 'mJ/mol/K^2'
   | 'wt%' | 'at%'
   | 'K/s' | 'pm' | 'm' | 'dimensionless' | 'HV' | 'log10(s)';

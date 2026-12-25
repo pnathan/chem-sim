@@ -4,6 +4,8 @@ import { debyeD3, cvLattice, hillertJarlG, cpMag, cpAlphaFe, DEFAULT_PARAMS, R }
 import { runTest, type HeldOutTest, type TestReport, record } from '../typed/validation.js';
 import { cpAlphaFeQuantity } from '../typed/feCp.js';
 import { DESAI_CP_ALPHA } from '../data/desaiCp.js';
+import { JANAF_FE_CP, JANAF_FE_H } from '../data/janafFe.js';
+import { solidEnthalpyKJkg } from '../typed/enthalpy.js';
 
 test('Debye D3 limits: D3(0)=1 and Cv -> 3R at high T', () => {
   assert.ok(Math.abs(debyeD3(1e-6) - 1) < 1e-6);
@@ -61,6 +63,36 @@ test('held-out: alpha-Fe Cp 300-900 K against Desai (report written; failures st
   }
   console.log(`  max |resid| = ${r.maxAbs.toFixed(3)} J/mol/K; mean signed = ${r.meanSigned.toFixed(3)}; status = ${r.datasetStatus}`);
   assert.ok(r.passed, 'held-out band failed; see residual table above');
+});
+
+// Independent held-out test (JANAF). The model configuration was chosen using Desai, so this tests
+// generalisation to another source, not a blind prediction. Band: the same +/-2 % declared for Desai.
+export const HELDOUT_JANAF_CP: HeldOutTest = {
+  id: 'feCp-janaf-heldout-300-900',
+  kind: 'heldout',
+  description: 'alpha-Fe Cp 300-900 K against NIST-JANAF Fe-003 (independent of Desai)',
+  model: (T) => cpAlphaFeQuantity(T, undefined, true),
+  dataset: { ...JANAF_FE_CP, points: JANAF_FE_CP.points.filter((p) => p.x >= 300 && p.x <= 900) },
+  band: { rel: 0.02 },
+};
+
+// KNOWN FAILURE (todo): -2.4 % at 300 K and -2.1 % at 500 K against JANAF; the rest inside +/-2 %.
+test('independent held-out: alpha-Fe Cp 300-900 K vs NIST-JANAF', { todo: 'known: 300 K -2.4 %, 500 K -2.1 % vs +/-2 % band (independent source)' }, () => {
+  const r = runTest(HELDOUT_JANAF_CP);
+  record(r);
+  for (const res of r.residuals) console.log(`  JANAF T=${res.x.toFixed(2)} K  obs=${res.observed.toFixed(3)}  model=${res.predicted.toFixed(3)}  resid=${res.residual.toFixed(3)}  ${res.ok ? 'ok' : 'FAIL'}`);
+  console.log(`  JANAF max |resid| = ${r.maxAbs.toFixed(3)} J/mol/K; mean signed = ${r.meanSigned.toFixed(3)}`);
+  assert.ok(r.passed, 'JANAF held-out band failed');
+});
+
+// Enthalpy, by integrating the model from 298.15 K, compared to JANAF H - H(298.15).
+// KNOWN FAILURE (todo): enthalpy from 298 K is 2-3 % low over 400-900 K. This feeds the furnace's enthalpy.
+test('independent held-out: H - H(298.15) 300-900 K vs NIST-JANAF (kJ/mol)', { todo: 'known: model enthalpy 2-3 % low vs JANAF over 400-900 K (feeds the furnace)' }, () => {
+  const model = (T: number) => ({ value: solidEnthalpyKJkg(T - 273.15) * 55.845 / 1000, unit: 'kJ/mol' as const, provenance: 'literature' as const, sources: [], sigma: null, validity: {} });
+  const r = runTest({ id: 'feH-janaf-heldout', kind: 'heldout', description: 'H-H(298.15) 300-900 K vs JANAF', model, dataset: JANAF_FE_H, band: { rel: 0.02 } });
+  record(r);
+  for (const res of r.residuals) console.log(`  JANAF H T=${res.x.toFixed(2)} K  obs=${res.observed.toFixed(3)}  model=${res.predicted.toFixed(3)}  resid=${res.residual.toFixed(3)} kJ/mol  ${res.ok ? 'ok' : 'FAIL'}`);
+  assert.ok(r.passed, 'JANAF enthalpy band failed');
 });
 
 void cpAlphaFe;
