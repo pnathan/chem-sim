@@ -7,6 +7,7 @@
 // Inputs are literature values, recalled, status 'literature'. They are NOT validated against measured
 // cooling curves (milestone M1).
 import { SYSTEMS } from '../data/systems.js';
+import { ELEMENTS } from '../data/elements.js';
 
 const SIGMA = 5.670374419e-8;
 
@@ -19,6 +20,7 @@ const SIGMA = 5.670374419e-8;
 // Status: 'partly-checked'. Not validated against measured cooling curves (milestone M1).
 export const SNPB_MATERIAL = {
   name: 'Sn-Pb',
+  kind: 'eutectic',
   system: 'SnPb',
   cpSolid_kJkgK: { Sn: 0.227, Pb: 0.1295 },
   cpLiquid_kJkgK: { Sn: 0.255, Pb: 0.1478 },   // Sn liquid: unchecked
@@ -26,12 +28,71 @@ export const SNPB_MATERIAL = {
   status: 'partly-checked',
 };
 
-// Composition helpers. x is wt% Sn.
-function cpSolid(mat, x) { const f = x / 100; return f * mat.cpSolid_kJkgK.Sn + (1 - f) * mat.cpSolid_kJkgK.Pb; }
-function cpLiquid(mat, x) { const f = x / 100; return f * mat.cpLiquid_kJkgK.Sn + (1 - f) * mat.cpLiquid_kJkgK.Pb; }
-function latent(mat, x) { const f = x / 100; return f * mat.latent_kJkg.Sn + (1 - f) * mat.latent_kJkg.Pb; }
+// Al-Si material. Al: cp 24.20 J/(mol K) -> 0.897 kJ/(kg K); fusion 10.71 kJ/mol -> 397 kJ/kg. Si: cp 19.79 J/(mol K)
+// -> 0.705; fusion 50.21 kJ/mol -> 1788 kJ/kg. CRC-type values recalled, status 'recalled' (not checked here).
+// Liquid cp: Al 31.8 J/(mol K) recalled; Si liquid assumed 3.8 R (generic, flagged).
+export const ALSI_MATERIAL = {
+  name: 'Al-Si',
+  kind: 'eutectic',
+  system: 'AlSi',
+  cpSolid_kJkgK: { Al: 0.897, Si: 0.705 },
+  cpLiquid_kJkgK: { Al: 1.18, Si: 1.125 },
+  latent_kJkg: { Al: 397, Si: 1788 },
+  status: 'recalled',
+};
+
+// Pure metals. Per-mole data converted with the molar mass from elements.js (kJ/kg = (J/mol)/M[g/mol]).
+// cp solid at 298 K and heat of fusion are CRC-type values, RECALLED (not checked here), except Pb (JANAF)
+// and Sn (WebElements, secondary). Liquid cp: recalled where given, otherwise ASSUMED at 3.8 R
+// (a generic liquid-metal value), and flagged 'assumed'.
+const R_J = 8.314462618;
+const PURE_DATA = {
+  Cu: { cpS: 24.44, cpL: 31.4, dH: 13.26, status: 'recalled' },
+  Al: { cpS: 24.20, cpL: 31.8, dH: 10.71, status: 'recalled' },
+  Zn: { cpS: 25.4, cpL: 31.4, dH: 7.32, status: 'recalled' },
+  Sn: { cpS: 27.0, cpL: 30.3, dH: 7.03, status: 'partly-checked' },
+  Pb: { cpS: 26.836, cpL: 30.627, dH: 4.774, status: 'checked (JANAF excerpts)' },
+  Ni: { cpS: 26.07, cpL: null, dH: 17.48, status: 'recalled' },
+  Cr: { cpS: 23.35, cpL: null, dH: 21.0, status: 'recalled' },
+  Mn: { cpS: 26.3, cpL: null, dH: 12.9, status: 'recalled' },
+  Mo: { cpS: 24.06, cpL: null, dH: 37.48, status: 'recalled' },
+  V: { cpS: 24.89, cpL: null, dH: 21.5, status: 'recalled' },
+  Si: { cpS: 19.79, cpL: null, dH: 50.21, status: 'recalled' },
+};
+
+export function pureMaterial(symbol) {
+  const d = PURE_DATA[symbol], el = ELEMENTS[symbol];
+  if (!d || !el) throw new Error(`no pure-metal data for ${symbol}`);
+  const M = el.mass_u; // g/mol
+  const cpL = d.cpL ?? 3.8 * R_J;
+  return {
+    name: el.name,
+    kind: 'pure',
+    element: symbol,
+    TmC: el.Tm_K - 273.15,
+    cpSolid_kJkgK: { [symbol]: d.cpS / M },
+    cpLiquid_kJkgK: { [symbol]: cpL / M },
+    latent_kJkg: { [symbol]: d.dH * 1000 / M },
+    status: d.cpL === null ? `${d.status}; liquid cp assumed 3.8 R` : d.status,
+  };
+}
+
+export const PURE_SYMBOLS = Object.keys(PURE_DATA);
+
+// Composition helpers. For a eutectic binary, x is wt% of component B (the system's right-hand element);
+// for a pure metal, x is ignored.
+function mix(mat, table, x) {
+  if (mat.kind === 'pure') return table[mat.element];
+  const sys = SYSTEMS[mat.system];
+  const f = x / 100;
+  return f * table[sys.B] + (1 - f) * table[sys.A];
+}
+function cpSolid(mat, x) { return mix(mat, mat.cpSolid_kJkgK, x); }
+function cpLiquid(mat, x) { return mix(mat, mat.cpLiquid_kJkgK, x); }
+function latent(mat, x) { return mix(mat, mat.latent_kJkg, x); }
 
 function breakpoints(mat, x) {
+  if (mat.kind === 'pure') return { Ts: mat.TmC, TL: mat.TmC };
   const e = SYSTEMS[mat.system].eutectic;
   const xMax = SYSTEMS[mat.system].xRange[1];
   let Ts, TL;

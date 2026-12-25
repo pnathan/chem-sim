@@ -52,3 +52,33 @@ test('latent heat at 61.9 wt% Sn agrees with the measured DSC value (45.2 J/g, C
   console.log(`  model latent ${L.toFixed(2)} J/g vs measured 45.2 J/g`);
   assert.ok(Math.abs(L - 45.2) <= 2, `latent ${L} outside 45.2 +/- 2 J/g`);
 });
+
+import { pureMaterial, PURE_SYMBOLS, ALSI_MATERIAL } from '../src/model/eutecticBench.js';
+import { ELEMENTS } from '../src/data/elements.js';
+
+test('every pure metal plateaus at its tabulated melting point and holds its latent heat', () => {
+  for (const sym of PURE_SYMBOLS) {
+    const m = pureMaterial(sym);
+    const Tm = ELEMENTS[sym].Tm_K - 273.15;
+    const H1 = enthalpyFromT(m, Tm, 0);
+    const L = m.latent_kJkg[sym];
+    assert.ok(L > 0, `${sym}: latent`);
+    close(temperatureFromEnthalpy(m, H1 + 0.25 * L, 0), Tm, 1e-6);
+    close(temperatureFromEnthalpy(m, H1 + 0.75 * L, 0), Tm, 1e-6);
+    assert.ok(temperatureFromEnthalpy(m, H1 + 1.1 * L, 0) > Tm, `${sym}: rises after melting`);
+  }
+});
+
+test('Al-Si eutectic composition melts on a plateau at 577 C', () => {
+  const H1 = enthalpyFromT(ALSI_MATERIAL, 577, 12.6);
+  close(temperatureFromEnthalpy(ALSI_MATERIAL, H1 + 10, 12.6), 577, 1e-9);
+  assert.ok(temperatureFromEnthalpy(ALSI_MATERIAL, H1 + 5000, 12.6) > 577);
+});
+
+test('pure-metal round trip below and above melting', () => {
+  for (const sym of PURE_SYMBOLS) {
+    const m = pureMaterial(sym), Tm = ELEMENTS[sym].Tm_K - 273.15;
+    for (const T of [100, 0.5 * Tm]) close(temperatureFromEnthalpy(m, enthalpyFromT(m, T, 0), 0), T, 1e-6);
+    for (const dT of [50, 200]) close(temperatureFromEnthalpy(m, enthalpyFromT(m, Tm + dT, 0), 0), Tm + dT, 1e-6);
+  }
+});
