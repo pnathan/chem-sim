@@ -44,13 +44,15 @@ export const HELDOUT_CP: HeldOutTest = {
   id: 'feCp-heldout-300-900',
   kind: 'heldout',
   description: 'alpha-Fe Cp, 300-900 K, held out from every fitted constant; band = Desai 1986 stated +/-2 %',
-  model: (T) => cpAlphaFeQuantity(T),
+  model: (T) => cpAlphaFeQuantity(T, undefined, true),
   dataset: { ...DESAI_CP_ALPHA, points: DESAI_CP_ALPHA.points.filter((p) => p.x >= 300 && p.x <= 900) },
   band: { rel: 0.02 },
+  // The Cp-Cv term was added after this result was seen. The test is reported, but it no longer certifies the model.
+  reusedForSelection: true,
 };
 
-// KNOWN FAILURE (todo): residuals about -1.0 to -1.4 J/(mol K) over 300-800 K. The band is Desai's +/-2 %.
-test('held-out: alpha-Fe Cp 300-900 K against Desai (report written; failures stay visible)', { todo: 'known: model 4-5 % low in 300-800 K; band is +/-2 %' }, () => {
+// With Cp-Cv (literature inputs): residuals -2.3 % (300 K) to +1.6 % (900 K). Reused for selection, so not a certification.
+test('held-out: alpha-Fe Cp 300-900 K against Desai (report written; failures stay visible)', { todo: 'known: 300 K residual -2.3 % vs +/-2 % band; test reused for model selection, so it cannot certify' }, () => {
   const r: TestReport = runTest(HELDOUT_CP);
   record(r);
   // Print the full residual table so failures are visible in the test output.

@@ -72,16 +72,32 @@ export function cpMag(T: number, P: FeCpParams, h = 0.25): number {
   return -T * d2;
 }
 
-export function cpAlphaFe(T: number, P: FeCpParams = DEFAULT_PARAMS): number {
-  return cvLattice(T, P.thetaD) + (P.gammaMJ / 1000) * T + cpMag(T, P);
+// Anharmonic correction Cp - Cv = alpha_V^2 * K_T * V_m * T (thermodynamic identity).
+// alpha_V: volume expansivity (1/K); K_T: isothermal bulk modulus (Pa); V_m: molar volume (m^3/mol).
+// Inputs are LITERATURE values (recalled; see the USGS-report attempt in the README), so this term
+// is included as literature-provenance and judged only by the held-out test.
+export interface AnharmonicParams { readonly alphaV: number; readonly KT: number; readonly Vm: number }
+export const FE_ANHARMONIC_LITERATURE: AnharmonicParams = {
+  alphaV: 3 * 11.8e-6,      // linear 11.8e-6 /K (chemeurope/CRC list), cubic = 3x
+  KT: 168e9,                // Pa, recalled; NOT verified
+  Vm: 55.845e-3 / 7874,     // m^3/mol from density 7874 kg/m^3
+};
+
+export function cpMinusCv(T: number, A: AnharmonicParams = FE_ANHARMONIC_LITERATURE): number {
+  return A.alphaV * A.alphaV * A.KT * A.Vm * T;
+}
+
+export function cpAlphaFe(T: number, P: FeCpParams = DEFAULT_PARAMS, anharmonic = false): number {
+  const base = cvLattice(T, P.thetaD) + (P.gammaMJ / 1000) * T + cpMag(T, P);
+  return anharmonic ? base + cpMinusCv(T) : base;
 }
 
 // Typed output. Provenance is the weakest of the parameters' provenance (literature),
 // and validity is the range this model is claimed for (not yet validated beyond the held-out test).
-export function cpAlphaFeQuantity(T: number, P: FeCpParams = DEFAULT_PARAMS): Quantity<'J/mol/K'> {
-  return quantity(cpAlphaFe(T, P), 'J/mol/K', {
+export function cpAlphaFeQuantity(T: number, P: FeCpParams = DEFAULT_PARAMS, anharmonic = false): Quantity<'J/mol/K'> {
+  return quantity(cpAlphaFe(T, P, anharmonic), 'J/mol/K', {
     provenance: 'literature',
-    sources: ['S-DESAI-1986'],
+    sources: anharmonic ? ['S-DESAI-1986', 'S-CRC'] : ['S-DESAI-1986'],
     validity: { T: [5, 1040] },
   });
 }

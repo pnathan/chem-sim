@@ -35,8 +35,10 @@ test('non-finite values are rejected at construction', () => {
 });
 
 test('registry only reports passing held-out tests', () => {
-  record({ id: 'x', kind: 'heldout', n: 1, residuals: [], maxAbs: 0, meanSigned: 0, passed: true, datasetStatus: 'read', validRange: null });
-  record({ id: 'y', kind: 'consistency', n: 1, residuals: [], maxAbs: 0, meanSigned: 0, passed: true, datasetStatus: 'read', validRange: null });
+  record({ id: 'x', kind: 'heldout', n: 1, residuals: [], maxAbs: 0, meanSigned: 0, passed: true, datasetStatus: 'read', validRange: null, reusedForSelection: false });
+  record({ id: 'z', kind: 'heldout', n: 1, residuals: [], maxAbs: 0, meanSigned: 0, passed: true, datasetStatus: 'read', validRange: null, reusedForSelection: true });
+  assert.equal(passedHeldOut('z'), false);
+  record({ id: 'y', kind: 'consistency', n: 1, residuals: [], maxAbs: 0, meanSigned: 0, passed: true, datasetStatus: 'read', validRange: null, reusedForSelection: false });
   assert.equal(passedHeldOut('x'), true);
   assert.equal(passedHeldOut('y'), false);
 });

@@ -29,6 +29,9 @@ export interface HeldOutTest {
   readonly band: PassBand;
   // Points in the dataset that were used to set the model's constants (for 'heldout', must be empty).
   readonly usedInFit?: readonly number[];
+  // True once this dataset has informed a model choice (e.g. a term added after seeing its result).
+  // Such a test cannot certify the model; it is reported but never badged 'within tested range'.
+  readonly reusedForSelection?: boolean;
 }
 
 export interface Residual { readonly x: number; readonly observed: number; readonly predicted: number; readonly residual: number; readonly ok: boolean }
@@ -43,6 +46,7 @@ export interface TestReport {
   readonly passed: boolean;
   readonly datasetStatus: Dataset['status'];
   readonly validRange: readonly [number, number] | null;   // T range the model reported over the points
+  readonly reusedForSelection: boolean;
 }
 
 export function runTest(t: HeldOutTest): TestReport {
@@ -61,6 +65,7 @@ export function runTest(t: HeldOutTest): TestReport {
     id: t.id, kind: t.kind, n: residuals.length, residuals, maxAbs, meanSigned,
     passed: residuals.every((r) => r.ok),
     datasetStatus: t.dataset.status,
+    reusedForSelection: !!t.reusedForSelection,
     validRange: residuals.length ? [Math.min(...residuals.map((r) => r.x)), Math.max(...residuals.map((r) => r.x))] : null,
   };
 }
@@ -70,5 +75,5 @@ const registry = new Map<string, TestReport>();
 export function record(report: TestReport): void { registry.set(report.id, report); }
 export function passedHeldOut(modelId: string): boolean {
   const r = registry.get(modelId);
-  return !!r && r.kind === 'heldout' && r.passed;
+  return !!r && r.kind === 'heldout' && r.passed && !r.reusedForSelection;
 }
