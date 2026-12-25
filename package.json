@@ -1,0 +1,12 @@
+{
+  "name": "chem-sim",
+  "version": "0.1.0",
+  "description": "Educational metallurgy simulator: atoms, lattices, Fe-C equilibrium, and a vacuum furnace bench in three.js.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/model.test.mjs",
+    "serve": "python3 -m http.server 8000"
+  },
+  "license": "MIT"
+}

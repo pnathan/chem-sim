@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Vacuum furnace: Fe-C metallurgy bench</title>
+<style>
+  :root { color-scheme: dark; --bg:#06080c; --panel:#0b0f16; --line:#1f2633; --text:#d6dce8; --muted:#8a94a6; --accent:#ff8c50; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; }
+  body { display: grid; grid-template-rows: auto 1fr; }
+  header { padding: 10px 16px; border-bottom: 1px solid var(--line); display: flex; gap: 16px; align-items: baseline; }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; }
+  header span { color: var(--muted); }
+  main { display: grid; grid-template-columns: 290px 1fr 360px; min-height: 0; }
+  aside, section { min-height: 0; overflow: auto; }
+  .panel { background: var(--panel); padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+  label { display: block; margin: 8px 0 2px; }
+  label small { color: var(--muted); }
+  output { float: right; font-variant-numeric: tabular-nums; color: var(--text); }
+  input[type=range] { width: 100%; }
+  button { background: #151b26; color: var(--text); border: 1px solid #2a3344; border-radius: 6px; padding: 6px 10px; margin: 4px 4px 0 0; cursor: pointer; font: inherit; }
+  button:hover { border-color: #3d4a62; }
+  button.on { border-color: var(--accent); color: var(--accent); }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 0; font-variant-numeric: tabular-nums; }
+  dt { color: var(--muted); }
+  dd { margin: 0; text-align: right; }
+  #bench { position: relative; background: var(--bg); }
+  #bench > div { position: absolute; inset: 0; }
+  #bench canvas { display: block; }
+  .hint { position: absolute; left: 12px; bottom: 10px; color: var(--muted); font-size: 12px; pointer-events: none; }
+  #atoms { width: 100%; height: 240px; display: block; border-radius: 6px; background: #0b0f16; }
+  #pd { width: 100%; height: 300px; display: block; border-radius: 6px; }
+  .note { color: var(--muted); font-size: 12px; }
+  .phase-bar { height: 8px; border-radius: 4px; background: #151b26; overflow: hidden; display: flex; margin: 6px 0; }
+  .phase-bar span { display: block; height: 100%; }
+  ul { margin: 6px 0 0; padding-left: 18px; }
+  a { color: #7fb8ff; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Vacuum furnace: Fe-C metallurgy bench</h1>
+  <span>Educational. Equilibrium phase model plus lumped heat balance. Not for design or safety decisions.</span>
+</header>
+<main>
+  <aside>
+    <div class="panel">
+      <h2>Charge</h2>
+      <label>Carbon content <output id="xOut"></output></label>
+      <input id="carbon" type="range" min="0" max="6.67" step="0.01" value="0.40">
+      <small class="note">Applies on reset.</small>
+      <div>
+        <button data-preset="0">Pure Fe</button>
+        <button data-preset="0.40">0.40 C</button>
+        <button data-preset="0.76">Eutectoid</button>
+        <button data-preset="3.50">Cast iron</button>
+      </div>
+      <div style="margin-top:8px"><button id="reset">Reset charge (room temp)</button></div>
+    </div>
+    <div class="panel">
+      <h2>Electrode power</h2>
+      <label>Electrode power <output id="powerOut"></output></label>
+      <input id="power" type="range" min="0" max="8" step="0.1" value="6">
+      <small class="note">0 kW = cooling by radiation only.</small>
+      <label>Simulation speed <output id="speedOut"></output></label>
+      <input id="speed" type="range" min="1" max="300" step="1" value="60">
+      <div style="margin-top:8px"><button id="pause">Pause</button></div>
+    </div>
+    <div class="panel">
+      <h2>Model constants</h2>
+      <dl>
+        <dt>Charge mass</dt><dd>0.5 kg</dd>
+        <dt>Coupling</dt><dd>60 %</dd>
+        <dt>Emissivity</dt><dd>0.30 (assumed)</dd>
+        <dt>Radiating area</dt><dd>0.01 m²</dd>
+        <dt>Latent heat of Fe</dt><dd>247 kJ/kg</dd>
+      </dl>
+      <p class="note">See README.md for what is and is not modelled. Sources in REFERENCES.md.</p>
+    </div>
+  </aside>
+
+  <section id="bench">
+    <div id="benchView"></div>
+    <div class="hint">Drag to orbit · scroll to zoom</div>
+  </section>
+
+  <aside>
+    <div class="panel">
+      <h2>Readout</h2>
+      <dl>
+        <dt>Temperature</dt><dd id="tC">–</dd>
+        <dt>Elapsed (sim)</dt><dd id="time">–</dd>
+        <dt>Net power into charge</dt><dd id="pnet">–</dd>
+        <dt>Liquid (lever rule)</dt><dd id="liq">–</dd>
+        <dt>Region</dt><dd id="region">–</dd>
+        <dt>Composition class</dt><dd id="cls">–</dd>
+        <dt>Carbon, at%</dt><dd id="at">–</dd>
+      </dl>
+      <div class="phase-bar" id="bar"></div>
+      <dl id="phases"></dl>
+    </div>
+    <div class="panel">
+      <h2>Atoms in view</h2>
+      <canvas id="atoms"></canvas>
+      <p class="note" id="latticeNote"></p>
+    </div>
+    <div class="panel">
+      <h2>Fe-C phase diagram (approx.)</h2>
+      <canvas id="pd"></canvas>
+      <p class="note">Orange trail = this charge's path. Lines are linearized; see REFERENCES.md [R5].</p>
+    </div>
+  </aside>
+</main>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/three.module.min.js" } }
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
