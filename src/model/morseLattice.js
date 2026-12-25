@@ -38,3 +38,13 @@ export function elasticConstants(pot = MORSE_CU, a0 = equilibrium(pot).a, R = 20
   const C44 = (d2((e) => [[0, e / 2, 0], [e / 2, 0, 0], [0, 0, 0]]) / V) * EV_A3_TO_GPA;
   return { C11, C12: C11pC12 - C11, C44, B: (C11 + 2 * (C11pC12 - C11)) / 3 };
 }
+
+// Bulk modulus (GPa) from the curvature of E(V) at lattice constant a (volume per atom V = a^3/4), an independent route to the
+// bulk modulus that the strain-energy elastic constants must reproduce: B = V d2E/dV2.
+export function bulkModulusFromVolume(pot = MORSE_CU, a = equilibrium(pot).a, R = 22) {
+  const h = 0.002, V = (x) => x ** 3 / 4;
+  const e1 = energyPerAtom(pot, a - h, R), e0 = energyPerAtom(pot, a, R), e2 = energyPerAtom(pot, a + h, R);
+  const d2Eda2 = (e2 - 2 * e0 + e1) / (h * h);
+  const dVda = (3 * a * a) / 4;
+  return (V(a) * d2Eda2 / (dVda * dVda)) * EV_A3_TO_GPA;
+}

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MorseMD, MORSE_CU } from '../src/model/morseMD.js';
-import { morseE, equilibrium, elasticConstants } from '../src/model/morseLattice.js';
+import { morseE, equilibrium, elasticConstants, bulkModulusFromVolume } from '../src/model/morseLattice.js';
 
 // NIST diatomic table (eV vs angstrom), 2026-12-25: the tabulated potential is the Morse form plus a constant shift of 3.429e-4 eV.
 const NIST = [[2.0, 1.383697223], [2.5, -0.2002072108], [2.86, -0.3425341211], [3.5, -0.228212303], [4.0, -0.1308187116], [5.0, -0.03636531655], [6.0, -0.009288318901]];
@@ -56,4 +56,13 @@ test('MD at 5 K (NPT, tail-corrected) matches the infinite lattice sum: a = 3.60
   console.log(`  MD 5 K: a = ${a.toFixed(4)} A, E = ${e.toFixed(3)} eV`);
   assert.ok(Math.abs(a - 3.606) / 3.606 < 0.005, `a ${a}`);
   assert.ok(Math.abs(e + 3.543) < 0.05, `E ${e}`);
+});
+
+// Internal consistency of two independent calculations: B from strain energies (C11 + 2 C12)/3 vs B from the E(V) curvature.
+test('bulk modulus from the elastic constants equals the bulk modulus from the energy-volume curvature', () => {
+  const eq = equilibrium();
+  const c = elasticConstants(MORSE_CU, eq.a);
+  const bV = bulkModulusFromVolume(MORSE_CU, eq.a);
+  console.log(`  B from strain energies ${c.B.toFixed(2)} GPa; from E(V) curvature ${bV.toFixed(2)} GPa`);
+  assert.ok(Math.abs(c.B - bV) / bV < 0.01, `${c.B} vs ${bV}`);
 });
