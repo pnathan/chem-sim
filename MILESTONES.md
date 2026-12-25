@@ -82,3 +82,11 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
   interaction terms); the poster-style text layer does not give the per-element parameters legibly. Needs the page images or the
   original paper to implement.
 - Currently implemented for alloying elements: Ms and Ae3 readouts only (Andrews, confirmed).
+
+### Pearlite start on a cooling path (M3): growth-limited bound built
+- src/model/ttt.js: grain-boundary, site-saturated pearlite (Cahn 1956) with the validated growth law, plus the additivity rule along a cooling path.
+- Result: a C-curve with the nose near 580 C (shape from the growth law). Time scale: nose start about 4 ms vs about 1 s for real eutectoid steels (recalled),
+  and a predicted start above 640 C even at 5000 K/s. Instant nucleation makes it a LOWER BOUND on start time (upper bound on start temperature), not a prediction.
+- Not wired into the UI as a prediction. Closing the gap needs a nucleation model calibrated to a measured TTT/CCT dataset (not found).
+- Modelable routes still to build: classical nucleation theory for the nucleation rate (interfacial energy and driving force); a spin model (Heisenberg
+  on bcc, J set by the measured Tc) for the Curie anomaly; a multicomponent Gibbs-energy (CALPHAD-style) model for alloy elements.
