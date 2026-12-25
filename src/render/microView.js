@@ -4,7 +4,8 @@
 // ferrite/pearlite mix from the lever rule) and a grain count from a cooling-rate
 // trend. The grain-size law is qualitative and NOT calibrated to measured
 // microstructures; see README.md.
-import { mulberry32 } from './bench.js';
+import { mulberry32 } from '../util/rng.js';
+import { randomRotation, lamellaAngle } from '../model/materialState.js';
 
 const N_PX = 260;
 
@@ -26,8 +27,9 @@ export function createMicroView(canvas) {
     const rnd = mulberry32(seed);
     seeds = new Float32Array(n * 2);
     for (let i = 0; i < n; i++) { seeds[2 * i] = rnd() * N_PX; seeds[2 * i + 1] = rnd() * N_PX; }
+    // Each grain gets a crystal orientation; its pearlite lamellae follow a {110} normal of that lattice.
     orient = new Float32Array(n);
-    for (let i = 0; i < n; i++) orient[i] = rnd() * Math.PI;   // lamellae orientation per grain
+    for (let i = 0; i < n; i++) orient[i] = lamellaAngle(randomRotation(rnd(), rnd(), rnd()));
     owner = new Uint16Array(N_PX * N_PX);
     for (let y = 0; y < N_PX; y++) for (let x = 0; x < N_PX; x++) {
       let best = Infinity, bi = 0;

@@ -6,6 +6,7 @@ import { createBench } from './render/bench.js';
 import { createAtomsView } from './render/atomsView.js';
 import { createPhaseDiagram } from './render/phaseDiagram.js';
 import { createMicroView, grainCountFromRate } from './render/microView.js';
+import { materialState } from './model/materialState.js';
 
 const SIM_DT = 0.05;          // s, explicit Euler step (thermal time constant ~30 s)
 const MAX_STEPS_PER_FRAME = 600;
@@ -88,9 +89,9 @@ function renderReadout({ TC, eq, liquid, pnet }) {
   }
 
   // Dominant phase sets the lattice shown in the inset.
-  const dominant = eq.phases.reduce((a, b) => (b.fraction > a.fraction ? b : a));
-  const kind = LATTICE_OF[dominant.name] ?? 'bcc';
-  atoms.build(kind === 'cementite' ? 'cementite' : kind, x);
+  // Atomic view reads the lattice from the same molecule-level state as the microscope view.
+  const kind = materialState(x, TC).lattice;
+  atoms.build(kind, x);
   el.latticeNote.textContent = LATTICE_TEXT[kind] ?? '';
 }
 
@@ -140,15 +141,15 @@ function coolingRate() {
 function drawMicro({ TC, eq, liquid }) {
   const rate = coolingRate();
   if (liquid > 0.999) { micro.draw({ mode: 'liquid' }); return; }
-  const hasGamma = eq.phases.some((p) => p.name === 'gamma');
+  // Both views read the same molecule-level state (src/model/materialState.js).
+  const ms = materialState(x, TC);
   const grains = grainCountFromRate(rate);
   const label = `x = ${x.toFixed(2)} wt% C · ${TC.toFixed(0)} °C · cooling ${rate.toFixed(2)} K/s`;
   if (TC >= 727) {
-    micro.draw({ mode: hasGamma ? 'austenite' : 'austenite', grains, seed: 7, label });
+    micro.draw({ mode: 'austenite', grains, seed: 7, label });
     return;
   }
-  // Lever rule, hypoeutectoid: proeutectoid ferrite fraction = (0.76 - x) / (0.76 - 0.022).
-  const ferriteFrac = x < 0.76 ? Math.min(1, Math.max(0, (0.76 - x) / (0.76 - 0.022))) : 0;
+  const ferriteFrac = ms.proeutectoidFerrite;
   const undercooling = Math.max(10, 727 - TC);
   const spacingPx = Math.min(12, 2 + 80 / undercooling * 4);   // lamellae spacing ~ 1/undercooling (illustrative)
   micro.draw({ mode: 'transformed', grains, ferriteFrac, spacingPx, seed: 7, label });
