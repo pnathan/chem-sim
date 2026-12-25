@@ -50,15 +50,19 @@ const PURE_DATA = {
   // Cu and Al: NIST-JANAF Cu-001, Al-001 (read 2026-12-25). Heat of fusion = H(liquid) - H(crystal) at the melting row.
   Cu: { cpS: 24.442, cpL: 32.844, dH: 13.138, status: 'checked (JANAF Cu-001)' },
   Al: { cpS: 24.209, cpL: 31.751, dH: 10.711, status: 'checked (JANAF Al-001)' },
-  Zn: { cpS: 25.4, cpL: 31.4, dH: 7.32, status: 'recalled' },
-  Sn: { cpS: 27.0, cpL: 30.3, dH: 7.03, status: 'partly-checked' },
+  // Zn, Ni, Cr, Mn, Mo, V, Si: NIST-JANAF -001 tables (read 2026-12-25). Heat of fusion = H(liquid) - H(crystal) at the melting row;
+  // liquid cp is the value at the melting row. Mn also has solid-state transitions (alpha-beta 980 K, beta-gamma 1361 K,
+  // gamma-delta 1412 K) whose enthalpies are NOT modelled. JANAF melting points differ from the CRC values used for Tm in
+  // elements.js for Cr (2130 vs 2180 K) and V (2190 vs 2183 K); the CRC values are kept.
+  Zn: { cpS: 25.387, cpL: 31.380, dH: 18.147 - 10.825, status: 'checked (JANAF Zn-001)' },
+  Sn: { cpS: 27.0, cpL: 30.3, dH: 7.03, status: 'partly-checked (WebElements; JANAF Sn page not found)' },
   Pb: { cpS: 26.836, cpL: 30.627, dH: 4.774, status: 'checked (JANAF excerpts)' },
-  Ni: { cpS: 26.07, cpL: null, dH: 17.48, status: 'recalled' },
-  Cr: { cpS: 23.35, cpL: null, dH: 21.0, status: 'recalled' },
-  Mn: { cpS: 26.3, cpL: null, dH: 12.9, status: 'recalled' },
-  Mo: { cpS: 24.06, cpL: null, dH: 37.48, status: 'recalled' },
-  V: { cpS: 24.89, cpL: null, dH: 21.5, status: 'recalled' },
-  Si: { cpS: 19.79, cpL: null, dH: 50.21, status: 'recalled' },
+  Ni: { cpS: 25.987, cpL: 38.911, dH: 64.516 - 47.361, status: 'checked (JANAF Ni-001)' },
+  Cr: { cpS: 23.434, cpL: 39.330, dH: 88.558 - 68.056, status: 'checked (JANAF Cr-001); Tm differs from JANAF' },
+  Mn: { cpS: 26.299, cpL: 46.024, dH: 62.106 - 50.048, status: 'checked (JANAF Mn-001); solid-state transitions not modelled' },
+  Mo: { cpS: 23.933, cpL: 37.656, dH: 125.867 - 89.885, status: 'checked (JANAF Mo-001)' },
+  V: { cpS: 24.896, cpL: 46.204, dH: 85.392 - 62.547, status: 'checked (JANAF V-001); Tm differs from JANAF' },
+  Si: { cpS: 20.000, cpL: 27.196, dH: 86.187 - 35.979, status: 'checked (JANAF Si-001)' },
 };
 
 export function pureMaterial(symbol) {

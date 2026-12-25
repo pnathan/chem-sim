@@ -94,3 +94,23 @@ test('Cu and Al thermal inputs match NIST-JANAF', () => {
   close(al.latent_kJkg.Al * 26.982 / 1000, 28.693 - 17.982, 1e-6);
   close(al.cpLiquid_kJkgK.Al * 26.982, 31.751, 1e-6);
 });
+
+// Source check: inputs equal NIST-JANAF values read on 2026-12-25 (Cp at 298.15 K, liquid Cp at the melting row,
+// heat of fusion = H(liquid) - H(crystal) in kJ/mol). Sn is excluded (JANAF page not found).
+test('Zn, Ni, Cr, Mn, Mo, V, Si thermal inputs match NIST-JANAF', () => {
+  const rows = {
+    Zn: { M: 65.38, cpS: 25.387, cpL: 31.380, dH: 18.147 - 10.825 },
+    Ni: { M: 58.693, cpS: 25.987, cpL: 38.911, dH: 64.516 - 47.361 },
+    Cr: { M: 51.996, cpS: 23.434, cpL: 39.330, dH: 88.558 - 68.056 },
+    Mn: { M: 54.938, cpS: 26.299, cpL: 46.024, dH: 62.106 - 50.048 },
+    Mo: { M: 95.95, cpS: 23.933, cpL: 37.656, dH: 125.867 - 89.885 },
+    V: { M: 50.942, cpS: 24.896, cpL: 46.204, dH: 85.392 - 62.547 },
+    Si: { M: 28.085, cpS: 20.000, cpL: 27.196, dH: 86.187 - 35.979 },
+  };
+  for (const [sym, r] of Object.entries(rows)) {
+    const m = pureMaterial(sym);
+    close(m.cpSolid_kJkgK[sym] * r.M, r.cpS, 1e-6);
+    close(m.cpLiquid_kJkgK[sym] * r.M, r.cpL, 1e-6);
+    close(m.latent_kJkg[sym] * r.M / 1000, r.dH, 1e-6);
+  }
+});
