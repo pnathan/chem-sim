@@ -8,6 +8,7 @@ import { ELEMENTS } from './data/elements.js';
 import { createAtomsView } from './render/atomsView.js';
 import { createBench } from './render/bench.js';
 import { createMdView } from './render/mdView.js';
+import { createMartensiteView, MARTENSITE_MAX_WT } from './render/martensiteView.js';
 import { MD_METALS, SLAB_MELT_RATIO, morsePotential } from './data/morsePotentials.js';
 import { createPottsView } from './render/pottsView.js';
 import { latticeAt } from './model/materialState.js';
@@ -36,7 +37,7 @@ const bench3d = createBench($('macro'));
 // visual calibration: the 256-atom free-surface slab starts to diffuse near 1400 K and runs away by 1600 K in this model, so the MD target
 // is 1.18 x the bench temperature (1600 / 1358) to make it melt where the bench does. The model's bulk melting point (coexistence) is
 // about 2275 K (+/-125), 67 % above the real 1358 K; the slab number is a visual calibration, not a prediction.
-let mdView = null;
+let mdView = null, martView = null;
 requestAnimationFrame(() => bench3d.resize());  // the container is laid out after module load
 
 // Structure shown for the charge: the element's own lattice (cubic only), or the matrix element for alloys.
@@ -167,6 +168,14 @@ function frame(now) {
     $('atomNote').textContent = `${ds.sym}: ${ELEMENTS[ds.sym].rtStructure}; this structure is not drawn here.`;
   }
   atoms.render(dt);
+  const isFeC = sel.value === 'Fe-C';
+  $('martwrap').style.display = isFeC ? 'block' : 'none';
+  if (isFeC) {
+    if (!martView) martView = createMartensiteView($('mart'));
+    const mi = martView.setComposition(x);
+    martView.render(now);
+    if (mi) $('martNote').textContent = `${mi.nC} carbon atoms in 128 Fe (${mi.wtPct.toFixed(2)} wt%, ${mi.atPct.toFixed(1)} at%), all on one octahedral sublattice, atoms and cell relaxed with the Hepburn-Ackland Fe-C potential: c/a = ${mi.ca.toFixed(4)} (Kurdjumov-Kaminsky: ${mi.kurdjumov.toFixed(4)}). Single arrangement (scatter about 0.003). Carbon above ${MARTENSITE_MAX_WT} wt% is not represented here; austenite is not in this model. Iron grey, carbon amber. Change the composition, then press Reset charge.`;
+  }
   const mdSym = sel.value === 'Fe-C' ? 'Fe' : sel.value;   // Fe-C bench: the iron matrix is simulated; carbon is not in this atomic model yet
   const isMd = MD_METALS.includes(mdSym);
   $('mdwrap').style.display = isMd ? 'block' : 'none';

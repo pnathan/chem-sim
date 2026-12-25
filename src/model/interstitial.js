@@ -55,7 +55,7 @@ export function relaxCell(md, { outer = 60, tol = 1e-4, C11 = 1.44, C12 = 0.84, 
   return { outer, stress: md.stressXYZ(), force: last.fmax, converged: false };
 }
 // Iron with nC carbon atoms on z-type octahedral sites (Zener order), randomly chosen with a minimum carbon-carbon separation, relaxed; returns c/a and composition.
-export function zenerOrderedFeC(table, nC, cells = 4, seed = 1, minSep = 3.5) {
+export function zenerOrderedFeC(table, nC, cells = 4, seed = 1, minSep = 3.5, keepCell = false) {
   const fe = table.elements.findIndex((e) => e.symbol === 'Fe'), c = table.elements.findIndex((e) => e.symbol === 'C');
   const a = table.elements[fe].a0, md = new EamMD({ table, element: fe, cells, a, T: 0.001, seed });
   const nFe = md.n, L = cells * a, sites = [];
@@ -69,5 +69,5 @@ export function zenerOrderedFeC(table, nC, cells = 4, seed = 1, minSep = 3.5) {
   md.addAtoms(pick, c);
   const r = relaxCell(md);
   const mC = table.elements[c].mass, mFe = table.elements[fe].mass;
-  return { ca: md.Lz / md.Lx, ratioXY: md.Lx / md.Ly, atFrac: nC / (nFe + nC), wtPct: (100 * nC * mC) / (nC * mC + nFe * mFe), relax: r, a: md.Lx / cells, c: md.Lz / cells };
+  return { ca: md.Lz / md.Lx, ratioXY: md.Lx / md.Ly, atFrac: nC / (nFe + nC), wtPct: (100 * nC * mC) / (nC * mC + nFe * mFe), relax: r, a: md.Lx / cells, c: md.Lz / cells, md: keepCell ? md : undefined };
 }
