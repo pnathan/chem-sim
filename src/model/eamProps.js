@@ -11,7 +11,7 @@ function orthoCell(table, a, nx, ny, nz) {
   for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let l = 0; l < nz; l++) for (const b of [[0, 0, 0], [0.5, 0.5, 0.5]]) {
     x[3 * k] = (i + b[0]) * bx; x[3 * k + 1] = (j + b[1]) * by; x[3 * k + 2] = (l + b[2]) * bz; k++;
   }
-  md.n = n; md.x = x; md.v = new Float64Array(3 * n); md.f = new Float64Array(3 * n); md.x0 = x.slice(); md.disp = new Float64Array(3 * n);
+  md.mass = new Float64Array(n).fill(table.mass); md.n = n; md.x = x; md.v = new Float64Array(3 * n); md.f = new Float64Array(3 * n); md.x0 = x.slice(); md.disp = new Float64Array(3 * n);
   md.Lx = nx * bx; md.Ly = ny * by; md.Lz = nz * bz;
   return md;
 }

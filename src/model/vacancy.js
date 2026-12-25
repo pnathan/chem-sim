@@ -8,7 +8,9 @@ import { MorseMD } from './morseMD.js';
 function removeAtom(md, k) {
   const n = md.n, keep = (arr) => { const out = new Float64Array((n - 1) * 3); out.set(arr.subarray(0, 3 * k)); out.set(arr.subarray(3 * (k + 1)), 3 * k); return out; };
   md.x = keep(md.x); md.v = new Float64Array((n - 1) * 3); md.f = new Float64Array((n - 1) * 3);
-  md.x0 = keep(md.x0); md.disp = keep(md.disp); md.n = n - 1;
+  md.x0 = keep(md.x0); md.disp = keep(md.disp);
+  { const m2 = new Float64Array(n - 1); m2.set(md.mass.subarray(0, k)); m2.set(md.mass.subarray(k + 1), k); md.mass = m2; }
+  md.n = n - 1;
 }
 function quench(md, { fixed = null, maxSteps = 4000, ftol = 1e-4, dt = 0.2 } = {}) {
   md.v.fill(0);

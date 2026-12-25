@@ -19,16 +19,17 @@ export function mulberry(seed) {
 function gauss(rnd) { const u = Math.max(1e-12, rnd()), v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
 
 export class MorseMD {
-  constructor({ pot = MORSE_CU, cells = 4, nx = cells, ny = cells, nz = cells, a = pot.a0, T = 300, seed = 1 } = {}) {
+  constructor({ pot = MORSE_CU, cells = 4, nx = cells, ny = cells, nz = cells, a = pot.a0, T = 300, seed = 1, structure = 'fcc' } = {}) {
     this.pot = pot;
     this.rnd = mulberry(seed);
-    const n = 4 * nx * ny * nz;
+    const basis = structure === 'bcc' ? [[0, 0, 0], [0.5, 0.5, 0.5]] : [[0, 0, 0], [0.5, 0.5, 0], [0.5, 0, 0.5], [0, 0.5, 0.5]];
+    const n = basis.length * nx * ny * nz;
     this.n = n;
     this.Lx = nx * a; this.Ly = ny * a; this.Lz = nz * a;
     this.x = new Float64Array(n * 3); this.v = new Float64Array(n * 3); this.f = new Float64Array(n * 3);
     this.x0 = new Float64Array(n * 3);   // unwrapped reference for the MSD
     this.disp = new Float64Array(n * 3); // unwrapped displacement from the start
-    const basis = [[0, 0, 0], [0.5, 0.5, 0], [0.5, 0, 0.5], [0, 0.5, 0.5]];
+    this.mass = new Float64Array(n).fill(pot.mass);   // per-atom mass (amu); alloys overwrite entries
     let i = 0;
     for (let ix = 0; ix < nx; ix++) for (let iy = 0; iy < ny; iy++) for (let iz = 0; iz < nz; iz++) for (const b of basis) {
       this.x[3 * i] = (ix + b[0]) * a; this.x[3 * i + 1] = (iy + b[1]) * a; this.x[3 * i + 2] = (iz + b[2]) * a; i++;
@@ -47,13 +48,12 @@ export class MorseMD {
     return raw ? u : u - this.eShift;
   }
   initVelocities(T) {
-    const s = Math.sqrt(KB * T / this.pot.mass);
     let px = 0, py = 0, pz = 0;
-    for (let i = 0; i < this.n; i++) { for (let k = 0; k < 3; k++) this.v[3 * i + k] = s * gauss(this.rnd); px += this.v[3 * i]; py += this.v[3 * i + 1]; pz += this.v[3 * i + 2]; }
+    for (let i = 0; i < this.n; i++) { const s = Math.sqrt(KB * T / this.mass[i]); for (let k = 0; k < 3; k++) this.v[3 * i + k] = s * gauss(this.rnd); px += this.v[3 * i]; py += this.v[3 * i + 1]; pz += this.v[3 * i + 2]; }
     for (let i = 0; i < this.n; i++) { this.v[3 * i] -= px / this.n; this.v[3 * i + 1] -= py / this.n; this.v[3 * i + 2] -= pz / this.n; }
     this.rescaleTo(T);
   }
-  kineticEnergy() { let k = 0; for (let i = 0; i < this.n * 3; i++) k += this.v[i] * this.v[i]; return 0.5 * this.pot.mass * k; }
+  kineticEnergy() { let k = 0; for (let i = 0; i < this.n * 3; i++) k += this.mass[(i / 3) | 0] * this.v[i] * this.v[i]; return 0.5 * k; }
   temperature() { return (2 * this.kineticEnergy()) / (3 * (this.n - 1) * KB); }
   rescaleTo(T) { const t = this.temperature(); if (t > 0) { const s = Math.sqrt(T / t); for (let i = 0; i < this.n * 3; i++) this.v[i] *= s; } }
 
@@ -103,12 +103,12 @@ export class MorseMD {
   tailEnergyPerAtom() { const rho = this.n / (this.Lx * this.Ly * this.Lz); const { I1 } = this._tail || (this._tail = this.tailIntegrals()); return 2 * Math.PI * rho * I1; }
   // One velocity-Verlet step. opts: { dt (internal units), Ttarget, tauT, Ptarget, tauP }
   step(dt = 0.2, { Ttarget = null, tauT = 10, Ptarget = null, tauP = 50, compress = 1.17 } = {}) {
-    const m = this.pot.mass, n3 = this.n * 3;
-    for (let i = 0; i < n3; i++) { this.v[i] += 0.5 * dt * this.f[i] / m; const dx = dt * this.v[i]; this.x[i] += dx; this.disp[i] += dx; }
+    const ms = this.mass, n3 = this.n * 3;
+    for (let i = 0; i < n3; i++) { this.v[i] += 0.5 * dt * this.f[i] / ms[(i / 3) | 0]; const dx = dt * this.v[i]; this.x[i] += dx; this.disp[i] += dx; }
     const box = [this.Lx, this.Ly, this.Lz];
     for (let i = 0; i < n3; i++) { const Li = box[i % 3]; let xi = this.x[i]; if (xi >= Li) xi -= Li; else if (xi < 0) xi += Li; this.x[i] = xi; }
     this.computeForces();
-    for (let i = 0; i < n3; i++) this.v[i] += 0.5 * dt * this.f[i] / m;
+    for (let i = 0; i < n3; i++) this.v[i] += 0.5 * dt * this.f[i] / ms[(i / 3) | 0];
     if (Ttarget !== null) { const t = this.temperature(); if (t > 0) { const lam = Math.sqrt(1 + (dt / tauT) * (Ttarget / t - 1)); for (let i = 0; i < n3; i++) this.v[i] *= lam; } }
     if (Ptarget !== null) {
       const mu = Math.cbrt(1 - compress * (dt / tauP) * (Ptarget - this.pressure()));
