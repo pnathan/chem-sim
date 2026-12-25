@@ -41,7 +41,7 @@ const LATTICE_TEXT = {
   bcc: 'α-Fe, body-centred cubic (2 atoms/cell). Carbon is nearly insoluble (≤0.022 wt%).',
   fcc: 'γ-Fe (austenite), face-centred cubic (4 atoms/cell). Dots are C on octahedral sites; occupancy = at% C per Fe site.',
   liquid: 'Liquid: no long-range order. Shown with random displacements; lattice spacing is schematic.',
-  cementite: 'Fe3C (cementite) is orthorhombic (Pnma, 12 Fe + 4 C per cell). Not drawn.',
+  cementite: 'Fe3C (cementite), orthorhombic Pnma, 12 Fe + 4 C per cell. Drawn from CMU Structure Type 055 (one refinement; not checked against the CIF).',
 };
 
 function reset() {

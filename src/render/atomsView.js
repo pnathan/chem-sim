@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { latticeBlock, unitCell, wtPctToAtPctC, nearestNeighbourDistance } from '../model/lattice.js';
 import { mulberry32 } from './bench.js';
 import { hardSphereLiquid } from '../model/liquidStructure.js';
+import { expandCell, CEMENTITE } from '../model/cementite.js';
 
 // Lattice constants (pm). alpha-Fe 286.65 at 298 K [R2]; gamma-Fe ~364 near 900 C, approximate [R10].
 const A = { bcc: 286.65, fcc: 364.7, liquid: 372 }; // liquid: disordered, spacing set larger than gamma (approximate)
@@ -37,6 +38,7 @@ export function createAtomsView(canvas) {
     current = cacheKey;
     while (group.children.length) group.remove(group.children[group.children.length - 1]);
     // Structures without a drawn model (e.g. cementite) leave the inset empty.
+    if (kind === 'cementite') { buildCementite(); return; }
     if (!['bcc', 'fcc', 'liquid'].includes(kind)) return;
     const structure = kind === 'liquid' ? 'fcc' : kind;
     const a = A[kind];
@@ -99,6 +101,32 @@ export function createAtomsView(canvas) {
     camera.lookAt(0, 0, 0);
     camera.far = span * 10;
     camera.near = span * 0.01;
+    camera.updateProjectionMatrix();
+  }
+
+  // Cementite: orthorhombic Pnma cell (src/model/cementite.js), 3x2x3 cells shown, Fe as spheres, C as dark spheres.
+  function buildCementite() {
+    const cell = expandCell();
+    const [a, bb, c] = [CEMENTITE.a_pm, CEMENTITE.b_pm, CEMENTITE.c_pm];
+    const nx = 2, ny = 2, nz = 2;
+    const fe = [], cc = [];
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) {
+      for (const { p } of cell.Fe) fe.push([(i + p[0] - nx / 2) * a, (j + p[1] - ny / 2) * bb, (k + p[2] - nz / 2) * c]);
+      for (const { p } of cell.C) cc.push([(i + p[0] - nx / 2) * a, (j + p[1] - ny / 2) * bb, (k + p[2] - nz / 2) * c]);
+    }
+    const m = new THREE.Matrix4();
+    const feM = new THREE.InstancedMesh(sphereGeo, feMat, fe.length);
+    fe.forEach((q, i) => { m.makeScale(105, 105, 105).setPosition(q[0], q[1], q[2]); feM.setMatrixAt(i, m); });
+    feM.instanceMatrix.needsUpdate = true;
+    group.add(feM);
+    const cM = new THREE.InstancedMesh(sphereGeo, cMat, cc.length);
+    cc.forEach((q, i) => { m.makeScale(60, 60, 60).setPosition(q[0], q[1], q[2]); cM.setMatrixAt(i, m); });
+    cM.instanceMatrix.needsUpdate = true;
+    group.add(cM);
+    const span = Math.max(nx * a, ny * bb, nz * c) * 1.8;
+    camera.position.set(span * 0.9, span * 0.7, span * 0.9);
+    camera.lookAt(0, 0, 0);
+    camera.near = span * 0.01; camera.far = span * 10;
     camera.updateProjectionMatrix();
   }
 
