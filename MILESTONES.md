@@ -112,3 +112,9 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
 - Slab melting onset / real Tm (10 K/ps, scripts/slabMelt.mjs): Cu 1.18, Al 0.95, Ni 0.95. Used only for the display mapping.
 - Pb: derived potential far too stiff, slab did not melt up to 2.6 x Tm; Pb is not offered (recorded in MD_REJECTED).
 - bcc metals (Fe, Cr, Mo, V) are not offered: the engine builds fcc only, and Morse bcc stability is a known problem.
+
+### Microscope level: Potts grain growth (M3, started)
+- src/model/potts.js: 2D Potts model (Anderson, Srolovitz, Grest & Sahni 1984), 8 neighbours, zero-temperature Metropolis; grains coarsen by boundary-energy reduction.
+- Held-out check: mean grain area exponent 0.91 (seed 17, 160^2, MCS 40-360), band 0.8-1.1 declared from theory (ideal 1). Exploratory run gave 0.92 (seed 3).
+- NOT yet wired into the bench or the microscope view; the displayed grains are still the Voronoi illustration. Monte Carlo steps are not calibrated to seconds
+  (needs a boundary mobility); grains here are 2D and do not yet derive from the atomic model.
