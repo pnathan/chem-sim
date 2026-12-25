@@ -7,6 +7,7 @@ import { createAtomsView } from './render/atomsView.js';
 import { createPhaseDiagram } from './render/phaseDiagram.js';
 import { createMicroView, grainCountFromRate } from './render/microView.js';
 import { materialState } from './model/materialState.js';
+import { msAndrews } from './model/steelAlloy.js';
 
 const SIM_DT = 0.05;          // s, explicit Euler step (thermal time constant ~30 s)
 const MAX_STEPS_PER_FRAME = 600;
@@ -16,7 +17,7 @@ const el = {
   carbon: $('carbon'), xOut: $('xOut'), power: $('power'), powerOut: $('powerOut'),
   speed: $('speed'), speedOut: $('speedOut'), pause: $('pause'), reset: $('reset'),
   tC: $('tC'), time: $('time'), pnet: $('pnet'), liq: $('liq'), region: $('region'),
-  cls: $('cls'), at: $('at'), hv: $('hv'), bar: $('bar'), phases: $('phases'),
+  cls: $('cls'), at: $('at'), hv: $('hv'), ms: $('ms'), bar: $('bar'), phases: $('phases'),
   latticeNote: $('latticeNote'), benchView: $('benchView'), atoms: $('atoms'), pd: $('pd'),
 };
 
@@ -72,6 +73,8 @@ function renderReadout({ TC, eq, liquid, pnet }) {
   el.cls.textContent = classifyComposition(x);
   el.at.textContent = `${wtPctToAtPctC(x).toFixed(2)} %`;
   el.hv.textContent = hardnessEstimate(TC, eq);
+  const ms = msAndrews({ C: x, Mn: Number($('mn').value), Cr: Number($('cr').value), Ni: Number($('ni').value), Mo: Number($('mo').value) });
+  el.ms.textContent = `${ms.value.toFixed(0)} °C ± ${ms.sigma.toFixed(0)}${ms.extrapolated ? ' (outside fitted range: ' + ms.outside.join(', ') + ')' : ''}`;
 
   el.bar.innerHTML = '';
   el.phases.innerHTML = '';
@@ -156,6 +159,7 @@ function drawMicro({ TC, eq, liquid }) {
 }
 
 // Controls
+for (const id of ['mn', 'cr', 'ni', 'mo']) $(id).addEventListener('input', () => { $(id + 'Out').textContent = Number($(id).value).toFixed(2); });
 el.carbon.addEventListener('input', () => { el.xOut.textContent = `${Number(el.carbon.value).toFixed(2)} wt% C`; });
 el.power.addEventListener('input', () => { el.powerOut.textContent = `${Number(el.power.value).toFixed(1)} kW`; });
 el.speed.addEventListener('input', () => { el.speedOut.textContent = `${el.speed.value} s/s`; });

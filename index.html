@@ -59,6 +59,12 @@
         <button data-preset="0.76">Eutectoid</button>
         <button data-preset="3.50">Cast iron</button>
       </div>
+      <h2 style="margin-top:12px">Alloying elements (wt%)</h2>
+      <label>Mn <output id="mnOut">0.00</output></label><input id="mn" type="range" min="0" max="5" step="0.05" value="0">
+      <label>Cr <output id="crOut">0.00</output></label><input id="cr" type="range" min="0" max="5" step="0.05" value="0">
+      <label>Ni <output id="niOut">0.00</output></label><input id="ni" type="range" min="0" max="5" step="0.05" value="0">
+      <label>Mo <output id="moOut">0.00</output></label><input id="mo" type="range" min="0" max="2" step="0.05" value="0">
+      <small class="note">Affects only the martensite-start readout (Andrews 1965, empirical). The phase model and furnace stay Fe-C.</small>
       <div style="margin-top:8px"><button id="reset">Reset charge (room temp)</button></div>
     </div>
     <div class="panel">
@@ -100,6 +106,7 @@
         <dt>Composition class</dt><dd id="cls">–</dd>
         <dt>Carbon, at%</dt><dd id="at">–</dd>
         <dt>Hardness, est. (HV)</dt><dd id="hv">–</dd>
+        <dt>Martensite start, Ms</dt><dd id="ms">–</dd>
       </dl>
       <div class="phase-bar" id="bar"></div>
       <dl id="phases"></dl>
