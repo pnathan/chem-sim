@@ -1,0 +1,76 @@
+// Bench model for a simple eutectic binary (Sn-Pb first). Same energy balance as furnace.js:
+//   dH/dt = [ eta * P - eps*sigma*A*(T^4 - Tw^4) ] / m
+// Enthalpy zero at 25 C. Solid sensible heat is linear in T (literature cp, recalled).
+// Melting window = solidus..liquidus from the eutectic model in src/data/systems.js (approximate
+// straight lines). Latent heat is composition-weighted from the pure-metal latent heats (approximate).
+//
+// Inputs are literature values, recalled, status 'literature'. They are NOT validated against measured
+// cooling curves (milestone M1).
+import { SYSTEMS } from '../data/systems.js';
+
+const SIGMA = 5.670374419e-8;
+
+// Literature inputs (recalled; to be checked against the CRC Handbook [R1] before use).
+export const SNPB_MATERIAL = {
+  name: 'Sn-Pb',
+  system: 'SnPb',
+  cpSolid_kJkgK: { Sn: 0.227, Pb: 0.129 },   // approximate, near 298 K
+  cpLiquid_kJkgK: { Sn: 0.255, Pb: 0.160 },  // approximate
+  latent_kJkg: { Sn: 60.5, Pb: 23.0 },       // approximate heats of fusion
+  status: 'literature',
+};
+
+// Composition helpers. x is wt% Sn.
+function cpSolid(mat, x) { const f = x / 100; return f * mat.cpSolid_kJkgK.Sn + (1 - f) * mat.cpSolid_kJkgK.Pb; }
+function cpLiquid(mat, x) { const f = x / 100; return f * mat.cpLiquid_kJkgK.Sn + (1 - f) * mat.cpLiquid_kJkgK.Pb; }
+function latent(mat, x) { const f = x / 100; return f * mat.latent_kJkg.Sn + (1 - f) * mat.latent_kJkg.Pb; }
+
+function breakpoints(mat, x) {
+  const e = SYSTEMS[mat.system].eutectic;
+  const xMax = SYSTEMS[mat.system].xRange[1];
+  let Ts, TL;
+  if (x <= e.xAlphaMax) {
+    // alpha solidus from (0, TmA) to (xAlphaMax, TE); liquidus from (0, TmA) to (xE, TE)
+    Ts = e.TmA - (e.TmA - e.TE) * (x / e.xAlphaMax);
+    TL = e.TmA - (e.TmA - e.TE) * (x / e.xE);
+  } else if (x <= e.xE) {
+    Ts = e.TE;                                          // inside the alpha-liquid lens: eutectic arrest
+    TL = e.TmA - (e.TmA - e.TE) * (x / e.xE);
+  } else {
+    // beta solidus from (xBetaMin, TE) to (100, TmB); liquidus from (xE, TE) to (100, TmB)
+    Ts = x <= e.xBetaMin ? e.TE : e.TE + (e.TmB - e.TE) * (x - e.xBetaMin) / (xMax - e.xBetaMin);
+    TL = e.TE + (e.TmB - e.TE) * (x - e.xE) / (xMax - e.xE);
+  }
+  return { Ts, TL };
+}
+
+// Solid sensible enthalpy above 25 C (kJ/kg), linear cp.
+function hSolid(mat, TC, x) { return cpSolid(mat, x) * (TC - 25); }
+
+export function enthalpyFromT(mat, TC, x) {
+  const { Ts, TL } = breakpoints(mat, x);
+  const H1 = hSolid(mat, Ts, x), L = latent(mat, x);
+  if (TC <= Ts) return hSolid(mat, TC, x);
+  if (TC < TL) return H1 + L * (TC - Ts) / (TL - Ts);
+  return H1 + L + cpLiquid(mat, x) * (TC - TL);
+}
+
+export function temperatureFromEnthalpy(mat, H, x) {
+  const { Ts, TL } = breakpoints(mat, x);
+  const H1 = hSolid(mat, Ts, x), L = latent(mat, x);
+  if (H <= H1) return 25 + H / cpSolid(mat, x);
+  if (H < H1 + L) return TL === Ts ? Ts : Ts + (H - H1) * (TL - Ts) / L;
+  return TL + (H - H1 - L) / cpLiquid(mat, x);
+}
+
+export function netPowerW(mat, state, P_kW, p) {
+  const TK = temperatureFromEnthalpy(mat, state.H, state.x) + 273.15;
+  return p.coupling * P_kW * 1000 - p.emissivity * SIGMA * p.area_m2 * (TK ** 4 - p.wallT_K ** 4);
+}
+
+export function step(mat, state, P_kW, dt, p) {
+  const Pnet = netPowerW(mat, state, P_kW, p);
+  return { t: state.t + dt, H: state.H + (Pnet / p.chargeMass_kg) * 1e-3 * dt, x: state.x };
+}
+
+export const DEFAULTS_SNPB = { chargeMass_kg: 0.5, area_m2: 0.01, emissivity: 0.3, coupling: 0.6, wallT_K: 298.15 };
