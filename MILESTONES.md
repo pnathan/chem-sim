@@ -102,3 +102,13 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
 - Perfect periodic crystal: no melting up to 2100 K at 5 K/ps (superheating). A free-surface slab diffuses from about 1400 K and runs away by 1600 K (10 K/ps).
 - The bench view maps bench temperature to the MD thermostat with a visual ratio 1600 / 1358 = 1.18 so the slab melts where the bench does. That is a
   calibration for display, NOT a prediction; it is labelled on the page.
+
+### Molecular dynamics for more metals (M4)
+- Method: Girifalco-Weizer derivation of Morse parameters from cohesive energy, lattice constant and bulk modulus (src/model/morseFit.js).
+  Check: it reproduces the NIST-verified Cu parameters to 1.3 % (D), 0.07 % (alpha), 0.2 % (r0).
+- Al and Ni: parameters derived from RECALLED cohesive energies and bulk moduli (Al 3.39 eV, 76 GPa; Ni 4.44 eV, 180 GPa); about +/-10 % uncertain.
+  Each recovers its own inputs through the lattice sum. They differ from the Girifalco-Weizer values I remember (Al alpha 1.07 vs 1.16; Ni 1.36 vs 1.42); the remembered
+  values are not verified, so the difference cannot be attributed.
+- Slab melting onset / real Tm (10 K/ps, scripts/slabMelt.mjs): Cu 1.18, Al 0.95, Ni 0.95. Used only for the display mapping.
+- Pb: derived potential far too stiff, slab did not melt up to 2.6 x Tm; Pb is not offered (recorded in MD_REJECTED).
+- bcc metals (Fe, Cr, Mo, V) are not offered: the engine builds fcc only, and Morse bcc stability is a known problem.

@@ -66,3 +66,37 @@ test('bulk modulus from the elastic constants equals the bulk modulus from the e
   console.log(`  B from strain energies ${c.B.toFixed(2)} GPa; from E(V) curvature ${bV.toFixed(2)} GPa`);
   assert.ok(Math.abs(c.B - bV) / bV < 0.01, `${c.B} vs ${bV}`);
 });
+
+import { deriveMorse } from '../src/model/morseFit.js';
+import { morsePotential, MD_METALS, SLAB_MELT_RATIO, MD_REJECTED } from '../src/data/morsePotentials.js';
+import { energyPerAtom } from '../src/model/morseLattice.js';
+
+// METHOD CHECK: deriving Cu parameters from (Ecoh 3.49 eV, a 3.615 A, B 137 GPa) reproduces the NIST-verified Girifalco-Weizer values.
+// Declared band: 2 % on each parameter. (GW used slightly different input values, so exact equality is not expected.)
+test('the Girifalco-Weizer derivation reproduces the verified Cu parameters within 2 %', () => {
+  const r = deriveMorse({ Ecoh_eV: 3.49, a: 3.615, B_GPa: 137 });
+  const ref = { D: 0.3429, alpha: 1.3588, r0: 2.866 };
+  for (const k of ['D', 'alpha', 'r0']) {
+    console.log(`  ${k}: derived ${r[k].toFixed(4)} vs verified ${ref[k]} (${(100 * (r[k] / ref[k] - 1)).toFixed(2)} %)`);
+    assert.ok(Math.abs(r[k] / ref[k] - 1) < 0.02, `${k}`);
+  }
+});
+
+test('each derived potential recovers its own inputs through the lattice sum (consistency)', () => {
+  for (const sym of ['Al', 'Ni']) {
+    const pot = morsePotential(sym), inp = pot.inputs;
+    const eq = equilibrium(pot, pot.a0 - 0.15, pot.a0 + 0.15, 0.001);
+    const c = elasticConstants(pot, eq.a);
+    console.log(`  ${sym}: a ${eq.a.toFixed(3)} (input ${pot.a0.toFixed(3)}), E ${eq.e.toFixed(3)} (input -${inp.Ecoh_eV}), B ${c.B.toFixed(1)} (input ${inp.B_GPa})`);
+    assert.ok(Math.abs(eq.a - pot.a0) / pot.a0 < 0.005);
+    assert.ok(Math.abs(eq.e + inp.Ecoh_eV) / inp.Ecoh_eV < 0.01);
+    assert.ok(Math.abs(c.B - inp.B_GPa) / inp.B_GPa < 0.03);
+  }
+});
+
+test('registry: Cu, Al, Ni offered with measured slab ratios; Pb rejected with the reason recorded', () => {
+  assert.deepEqual(MD_METALS, ['Cu', 'Al', 'Ni']);
+  for (const m of MD_METALS) assert.ok(SLAB_MELT_RATIO[m] > 0.5 && SLAB_MELT_RATIO[m] < 2);
+  assert.ok(MD_REJECTED.Pb);
+  assert.ok(morsePotential('Cu').status.startsWith('verified'));
+});
