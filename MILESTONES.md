@@ -133,3 +133,12 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
 - Held out: MELTING POINT by solid-liquid coexistence (4x4x8, 40 ps, scripts/coexistence.mjs 'T' 40 eam; 2026-12-25): solid grows at 1150 and 1275 K, melts at 1400 and 1525 K,
   so Tm = 1275-1400 K (midpoint about 1340 K) vs 1358 K measured, inside +/-10 %. Morse gave about 2275 K (+67 %). Not in the automated test (about 2 minutes per temperature).
 - Standing target (user, 2026-12-25): numbers within +/-10 % of measurement or better, atomic model first, new elements should follow from the atomic model.
+
+### Zhou 2004 16-metal EAM table (NIST): static properties good, melting not  -- M4
+- 12 cubic metals (Cu Ag Au Ni Pd Pt Al Pb Fe Mo Ta W): lattice constant, cohesive energy, bulk modulus all within 10 % of recalled handbook values (tests/zhou.test.mjs;
+  worst Pd B +7.8 %, Al Ecoh +5.6 %). These were fitted by the authors, so this is consistency, not prediction. The file header labels every element 'fcc' and gives the
+  fcc-equivalent lattice constant for the bcc metals; both are corrected in the parser (Fe: 3.5101 -> 2.866 A).
+- HELD OUT: melting point of Al by solid-liquid coexistence (512 atoms, 40 ps): solid grows at 450 and 550 K, melts at 650 and 720 K and above, so Tm is about 600 K vs 933 K
+  measured (-36 %). FAILS the +/-10 % target. The potential is fine for static properties, wrong for melting. Other elements of this table are NOT yet tested for melting.
+- Candidate replacements/additions from the NIST repository (not yet tried): Cu-Zn Clement & Auger 2022 (EAM setfl, alpha brass), Fe-C Hepburn & Ackland 2008 (EAM Finnis-Sinclair),
+  Sn Ko 2018 / Pb-Sn Etesami 2018 / Ag-Cu-Sn Ko 2021 (MEAM: needs a new engine), Mg/Zn MEAM (Lee group).
