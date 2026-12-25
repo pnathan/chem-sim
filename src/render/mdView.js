@@ -4,6 +4,10 @@
 import * as THREE from 'three';
 import { MorseMD } from '../model/morseMD.js';
 import { morsePotential } from '../data/morsePotentials.js';
+import { EamMD, parseSetfl } from '../model/eamMD.js';
+
+// Cu uses the EAM table (Mishin et al. 2001, NIST); the other metals still use Morse potentials. Top-level await: the table is 780 kB of text.
+const CU_EAM = parseSetfl(await (await fetch(new URL('../data/eam/Cu01.eam.alloy', import.meta.url))).text());
 
 export function createMdView(canvas, { symbol = 'Cu', ratio = 1, stepsPerFrame = 30 } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -17,8 +21,9 @@ export function createMdView(canvas, { symbol = 'Cu', ratio = 1, stepsPerFrame =
   // Slab: 4x4x4 cells (256 atoms), vacuum added along z by enlarging the box. Barostat is off for a slab.
   let md = null, pot = null, slabH = 0, curSymbol = null, curRatio = ratio;
   function load(sym, newRatio) {
-    pot = morsePotential(sym); curSymbol = sym; curRatio = newRatio;
-    md = new MorseMD({ pot, nx: 4, ny: 4, nz: 4, a: pot.a0 * 1.003, T: 300, seed: 21 });
+    curSymbol = sym; curRatio = newRatio;
+    if (sym === 'Cu') { pot = { a0: CU_EAM.a0 }; md = new EamMD({ table: CU_EAM, nx: 4, ny: 4, nz: 4, a: CU_EAM.a0 * 1.003, T: 300, seed: 21 }); }
+    else { pot = morsePotential(sym); md = new MorseMD({ pot, nx: 4, ny: 4, nz: 4, a: pot.a0 * 1.003, T: 300, seed: 21 }); }
     md.Lz += 16;                                 // 16 A of vacuum: two free surfaces
     md.computeForces();
     slabH = 4 * pot.a0;

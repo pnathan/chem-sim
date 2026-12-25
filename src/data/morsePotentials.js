@@ -31,6 +31,7 @@ export function morsePotential(symbol) {
 // the mean-squared displacement first exceeds 6 A^2). Used only to map bench temperature to the MD thermostat for display.
 //   Cu 1.18 (the model is too stiff: its bulk coexistence melting point is about 2275 K vs 1358 K real); Al 0.95; Ni 0.95.
 // Pb: the derived potential is far too stiff: the slab did not melt up to 2.6 x the real melting point, so Pb is NOT offered.
-export const SLAB_MELT_RATIO = { Cu: 1600 / 1358, Al: 887 / 933.47, Ni: 1641 / 1728 };
+// Cu now runs the EAM table (src/render/mdView.js): its slab melts at 1397 K (ratio 1.03), so no mapping is applied (1.0). Morse Cu would have needed 1.18.
+export const SLAB_MELT_RATIO = { Cu: 1.0, Al: 887 / 933.47, Ni: 1641 / 1728 };
 export const MD_METALS = ['Cu', 'Al', 'Ni'];
 export const MD_REJECTED = { Pb: 'derived Morse potential far too stiff: slab did not melt up to 2.6 x Tm (10 K/ps)' };
