@@ -98,6 +98,7 @@
         <dt>Region</dt><dd id="region">–</dd>
         <dt>Composition class</dt><dd id="cls">–</dd>
         <dt>Carbon, at%</dt><dd id="at">–</dd>
+        <dt>Hardness, est. (HV)</dt><dd id="hv">–</dd>
       </dl>
       <div class="phase-bar" id="bar"></div>
       <dl id="phases"></dl>
@@ -106,6 +107,11 @@
       <h2>Atoms in view</h2>
       <canvas id="atoms"></canvas>
       <p class="note" id="latticeNote"></p>
+    </div>
+    <div class="panel">
+      <h2>Microstructure (illustrative)</h2>
+      <canvas id="micro" style="width:100%;height:260px;display:block;border-radius:6px"></canvas>
+      <p class="note">Grain layout and lamellae are procedural. Grain count follows a qualitative cooling-rate trend; phase fractions come from the lever rule. Not a calibrated microstructure.</p>
     </div>
     <div class="panel">
       <h2>Fe-C phase diagram (approx.)</h2>

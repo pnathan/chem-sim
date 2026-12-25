@@ -5,6 +5,7 @@ import { wtPctToAtPctC } from './model/lattice.js';
 import { createBench } from './render/bench.js';
 import { createAtomsView } from './render/atomsView.js';
 import { createPhaseDiagram } from './render/phaseDiagram.js';
+import { createMicroView, grainCountFromRate } from './render/microView.js';
 
 const SIM_DT = 0.05;          // s, explicit Euler step (thermal time constant ~30 s)
 const MAX_STEPS_PER_FRAME = 600;
@@ -14,13 +15,15 @@ const el = {
   carbon: $('carbon'), xOut: $('xOut'), power: $('power'), powerOut: $('powerOut'),
   speed: $('speed'), speedOut: $('speedOut'), pause: $('pause'), reset: $('reset'),
   tC: $('tC'), time: $('time'), pnet: $('pnet'), liq: $('liq'), region: $('region'),
-  cls: $('cls'), at: $('at'), bar: $('bar'), phases: $('phases'),
+  cls: $('cls'), at: $('at'), hv: $('hv'), bar: $('bar'), phases: $('phases'),
   latticeNote: $('latticeNote'), benchView: $('benchView'), atoms: $('atoms'), pd: $('pd'),
 };
 
 const bench = createBench(el.benchView);
 const atoms = createAtomsView(el.atoms);
 const diagram = createPhaseDiagram(el.pd);
+const micro = createMicroView(document.getElementById('micro'));
+const hist = [];   // {t, TC} samples for the cooling-rate estimate
 
 // Accept ?C=<wt% carbon> from the alloy lab so a catalogue entry loads into the bench.
 const qC = new URLSearchParams(location.search).get('C');
@@ -67,6 +70,7 @@ function renderReadout({ TC, eq, liquid, pnet }) {
   el.region.textContent = eq.region;
   el.cls.textContent = classifyComposition(x);
   el.at.textContent = `${wtPctToAtPctC(x).toFixed(2)} %`;
+  el.hv.textContent = hardnessEstimate(TC, eq);
 
   el.bar.innerHTML = '';
   el.phases.innerHTML = '';
@@ -99,11 +103,55 @@ function frame(now) {
   }
   const d = derive();
   renderReadout(d);
+  hist.push({ t: state.t, TC: d.TC });
+  if (hist.length > 4000) hist.shift();
+  drawMicro(d);
   bench.update({ TC: d.TC, meltFrac: d.liquid, power_kW: Number(el.power.value) });
   diagram.draw({ x, TC: d.TC });
   bench.render();
   atoms.render(dtReal);
   requestAnimationFrame(frame);
+}
+
+// Hardness estimate by the rule of mixtures over the equilibrium phases.
+// Phase hardness values are RECALLED LITERATURE ORDERS OF MAGNITUDE, not measured here
+// and not yet checked against a source. The output is labelled as an estimate.
+const HV = { ferrite: 90, pearlite: 230, austenite: 200 };
+function hardnessEstimate(TC, eq) {
+  if (eq.region.startsWith('Liquid')) return 'n/a (liquid)';
+  if (TC >= 727) return `~${HV.austenite} (austenite, est.)`;
+  const alpha = eq.phases.find((p) => p.name === 'alpha')?.fraction ?? 0;
+  const fe3c = eq.phases.find((p) => p.name === 'Fe3C')?.fraction ?? 0;
+  const hv = alpha * HV.ferrite + fe3c * 600 + (1 - alpha - fe3c) * HV.pearlite;
+  return `~${Math.round(hv)} (rule of mixtures, unverified)`;
+}
+
+// Cooling rate over the last 10 simulated seconds, K/s (positive when cooling).
+function coolingRate() {
+  const now = hist[hist.length - 1];
+  if (!now) return 0;
+  for (let i = hist.length - 1; i >= 0; i--) {
+    if (now.t - hist[i].t >= 10) return Math.max(0, (hist[i].TC - now.TC) / (now.t - hist[i].t));
+  }
+  return 0;
+}
+
+// Microstructure view driven by the bench state (see render/microView.js for what is and is not modelled).
+function drawMicro({ TC, eq, liquid }) {
+  const rate = coolingRate();
+  if (liquid > 0.999) { micro.draw({ mode: 'liquid' }); return; }
+  const hasGamma = eq.phases.some((p) => p.name === 'gamma');
+  const grains = grainCountFromRate(rate);
+  const label = `x = ${x.toFixed(2)} wt% C · ${TC.toFixed(0)} °C · cooling ${rate.toFixed(2)} K/s`;
+  if (TC >= 727) {
+    micro.draw({ mode: hasGamma ? 'austenite' : 'austenite', grains, seed: 7, label });
+    return;
+  }
+  // Lever rule, hypoeutectoid: proeutectoid ferrite fraction = (0.76 - x) / (0.76 - 0.022).
+  const ferriteFrac = x < 0.76 ? Math.min(1, Math.max(0, (0.76 - x) / (0.76 - 0.022))) : 0;
+  const undercooling = Math.max(10, 727 - TC);
+  const spacingPx = Math.min(12, 2 + 80 / undercooling * 4);   // lamellae spacing ~ 1/undercooling (illustrative)
+  micro.draw({ mode: 'transformed', grains, ferriteFrac, spacingPx, seed: 7, label });
 }
 
 // Controls
