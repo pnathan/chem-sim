@@ -1,7 +1,7 @@
 // Model tests. Run with: npm test   (node >= 18, no dependencies)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { equilibrium, liquidusT, solidusT, classifyComposition } from '../src/model/feC.js';
+import { equilibrium, liquidusT, solidusT, classifyComposition, a3Composition } from '../src/model/feC.js';
 import { enthalpyFromT, temperatureFromEnthalpy, step, initialState, DEFAULTS } from '../src/model/furnace.js';
 import { unitCell, latticeBlock, nearestNeighbourDistance } from '../src/model/lattice.js';
 import { ELEMENTS } from '../src/data/elements.js';
@@ -32,11 +32,13 @@ test('0.40 wt% C at 25 C: 94.3% alpha / 5.7% Fe3C (lever rule)', () => {
   close(frac(eq, 'Fe3C'), (0.4 - 0.022) / (6.67 - 0.022), 1e-6);
 });
 
-test('0.40 wt% C at 800 C: alpha + gamma lever rule', () => {
-  const eq = equilibrium(0.4, 800);
+test('0.40 wt% C: fully austenite above A3 (784 C), alpha + gamma lever rule below it', () => {
+  assert.equal(equilibrium(0.4, 800).region, 'gamma (austenite)');
+  const T = 760;
+  const eq = equilibrium(0.4, T);
   assert.equal(eq.region, 'alpha + gamma');
-  const xa = 0.022 * (912 - 800) / (912 - 727);
-  const xg = 0.76 * (912 - 800) / (912 - 727);
+  const xa = 0.022 * (912 - T) / (912 - 727);
+  const xg = a3Composition(T);
   close(frac(eq, 'gamma'), (0.4 - xa) / (xg - xa), 1e-9);
 });
 

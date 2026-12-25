@@ -17,7 +17,7 @@
 //   * Straight-line errors (Opus review, memory-based, medium confidence):
 //     liquidus up to ~25-30 C low near 2-3 wt%; A3 up to ~29 C high near 0.3 wt%
 //     (the largest effect on steel); Acm ~20-25 C low mid-range.
-//   * A3 (gamma/alpha) and Acm (gamma/Fe3C) boundaries are straight lines.
+//   * A3 uses Andrews' empirical sqrt(C) curve (below). Acm (gamma/Fe3C) remains a straight line, an approximation.
 //   * delta-iron is shown only for x <= 0.09 wt% C, which is wrong above the
 //     peritectic (see above). Single-phase alpha is returned when x <= the alpha solvus.
 //   * No kinetics: this is equilibrium only. Real cooling rates change the
@@ -58,12 +58,30 @@ function xSolidusGamma(T) { return X_GAMMA_MAX * (T_MELT_FE - T) / (T_MELT_FE - 
 // Liquid composition on the cementite branch at temperature T (C), above eutectic.
 function xLiquidCem(T) { return X_EUTECTIC_LIQ + (X_CEMENTITE - X_EUTECTIC_LIQ) * (T - T_EUTECTIC) / 80; }
 
-// gamma/alpha boundary (A3) composition at temperature T (C), 727..912.
-function xA3(T) {
-  if (T >= T_A3_PURE) return 0;
-  if (T <= T_EUTECTOID) return X_EUTECTOID;
-  return X_EUTECTOID * (T_A3_PURE - T) / (T_A3_PURE - T_EUTECTOID);
+// A3 line (gamma/alpha boundary on the hypoeutectoid side). Empirical Andrews (1965) square-root form for
+// plain carbon steel, Ae3 = 910 - 203 sqrt(C) (valid C < 0.6 wt%; coefficients confirmed in the Gorni handbook
+// listing), shifted by +2 C so pure iron keeps the standard 912 C (Desai 1986: 1185 K). Above 0.6 wt% C a
+// straight segment joins the curve to the eutectoid point (0.76 wt%, 727 C), so the invariant stays exact.
+// This replaces a straight line that was 13-44 C too high (see tests/steelAlloy.test.mjs).
+export const A3_SQRT_COEFF = 203;
+const A3_C_LIMIT = 0.6;
+const A3_T_AT_LIMIT = T_A3_PURE - A3_SQRT_COEFF * Math.sqrt(A3_C_LIMIT);
+
+// A3 temperature (C) for composition x (wt% C).
+export function a3Temperature(x) {
+  if (x <= 0) return T_A3_PURE;
+  if (x <= A3_C_LIMIT) return T_A3_PURE - A3_SQRT_COEFF * Math.sqrt(x);
+  if (x >= X_EUTECTOID) return T_EUTECTOID;
+  return A3_T_AT_LIMIT + (T_EUTECTOID - A3_T_AT_LIMIT) * (x - A3_C_LIMIT) / (X_EUTECTOID - A3_C_LIMIT);
 }
+
+// Gamma composition on the A3 line at temperature T (C); extrapolated linearly below 727 C (flagged).
+export function a3Composition(T) {
+  if (T >= T_A3_PURE) return 0;
+  if (T >= A3_T_AT_LIMIT) return ((T_A3_PURE - T) / A3_SQRT_COEFF) ** 2;
+  return A3_C_LIMIT + (A3_T_AT_LIMIT - T) / (A3_T_AT_LIMIT - T_EUTECTOID) * (X_EUTECTOID - A3_C_LIMIT);
+}
+function xA3(T) { return a3Composition(Math.max(T, T_EUTECTOID)); }
 // alpha solvus composition at temperature T (C), 727..912.
 function xAlphaSolvus(T) {
   if (T >= T_A3_PURE) return 0;

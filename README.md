@@ -51,7 +51,7 @@ three.js r160 is vendored in `vendor/three/` (MIT, see its LICENSE). No build st
 | Item | Effect | Status |
 |---|---|---|
 | Liquidus and solidus are straight lines | About 25-30 C off near 2-3 wt% C (liquidus); about 25 C near 0.09 wt% (solidus) | Disclosed |
-| A3 is a straight line | Measured against Andrews' empirical Ae3: 33-44 C high over 0.1-0.4 wt% C, 13 C high at 0.6 (an earlier estimate of 29 C was low). Largest effect on steel: at 0.4 wt% C and 780 C the model gives about 73 % gamma where the curved line gives about 92 % | Disclosed, not fixed |
+| A3 shape | Was a straight line, 13-44 C above Andrews' empirical Ae3. Now Andrews' sqrt(C) form (held to 912 C at pure iron, blended to 727 C at 0.76 wt%); within 2 C of Andrews up to 0.6 wt% C. Acm remains a straight line. Largest effect on steel: at 0.4 wt% C and 780 C the model gives about 73 % gamma where the curved line gives about 92 % | Disclosed, not fixed |
 | Peritectic (about 1495 C, liquid 0.53 wt%, gamma 0.17 wt%) not resolved | Below about 1495 C and under 0.53 wt% C the solid is delta, and the liquid is present; labelled but not resolved | Disclosed |
 | Solid heat capacity is a physics model (Debye + electronic + Hillert-Jarl) with no fitting to the table it is tested against. Held-out test: model is 4-5 % low over 300-800 K, against a stated +/-2 % band. Missing: Cp-Cv (anharmonicity) and temperature-dependent Debye theta | Known failure, reported as a todo in `npm test` |
 | No eutectic arrest at 1147 C for hypoeutectic iron | The furnace melts linearly across the window; the lever rule would show a plateau at 1147 C for 2.14-4.30 wt% C | Known gap |

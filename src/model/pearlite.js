@@ -18,6 +18,7 @@
 //
 // Inputs: D_V (carbon volume diffusion in austenite, m^2/s) is REQUIRED; no source is assumed here.
 
+import { a3Composition } from './feC.js';
 const R = 8.314462618; // J/(mol K), exact
 export const DELTA_M = 2.5e-10;   // boundary thickness, m (Seo 2015)
 export const S_SEGREGATION = 1;   // dimensionless boundary segregation coefficient (Seo thesis 2014, eq. 25)
@@ -29,7 +30,7 @@ export function DB(TC) {
 }
 
 // Linear A3 / Acm extrapolations, wt% C (the approximation in src/model/feC.js extended below 727 C).
-export function cGA(TC) { return 0.76 * (912 - TC) / 185; }          // gamma at alpha/gamma (A3 line)
+export function cGA(TC) { return a3Composition(TC); }                // gamma at alpha/gamma (A3 line, Andrews form; linear extrapolation below 727 C)
 export function cGT(TC) { return 0.76 + 1.38 * (TC - 727) / 420; }   // gamma at theta/gamma (Acm line)
 export const cTG = 6.67;                                             // cementite
 export function cAG(TC) { return 0.022 * (912 - TC) / 185; }         // ferrite at alpha/(alpha+gamma) boundary

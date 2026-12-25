@@ -22,7 +22,7 @@ test('outside the fitted range is flagged extrapolated', () => {
 });
 
 import { ae3Andrews } from '../src/model/steelAlloy.js';
-import { T_A3_PURE, T_EUTECTOID, X_EUTECTOID } from '../src/model/feC.js';
+import { a3Temperature } from '../src/model/feC.js';
 
 test('Andrews Ae3 hand check: plain 0.40 wt% C is 910 - 203 sqrt(0.4) = 781.6 C', () => {
   assert.ok(Math.abs(ae3Andrews({ C: 0.4 }).value - (910 - 203 * Math.sqrt(0.4))) < 1e-9);
@@ -37,16 +37,16 @@ test('Ae3 is flagged extrapolated above 0.6 wt% C', () => {
   assert.equal(ae3Andrews({ C: 0.4 }).extrapolated, false);
 });
 
-// Comparison of this project's linear A3 line with Andrews' empirical Ae3 for plain carbon steel.
-// Band declared before running: +/-15 C. Andrews is a fit to steel data, not a measurement itself.
-// KNOWN FAILURE (todo): the linear A3 line is 13-44 C above Andrews over 0.1-0.6 wt% C.
-test('linear A3 line vs Andrews Ae3, plain carbon, 0.1-0.6 wt% C', { todo: 'known: linear A3 is 13-44 C above Andrews over 0.1-0.6 wt% C (largest at 0.1-0.2)' }, () => {
-  const a3 = (x) => T_A3_PURE - (T_A3_PURE - T_EUTECTOID) * (x / X_EUTECTOID);
+// The model's A3 curve (Andrews form, held to 912 C at pure iron) against Andrews' own Ae3 for plain carbon steel.
+// Band declared before running: +/-5 C. This checks the implementation of the shape, not an independent measurement.
+// (The earlier straight line was 13-44 C high over 0.1-0.6 wt% C.)
+test('model A3 curve vs Andrews Ae3, plain carbon, 0.1-0.6 wt% C', () => {
+  const a3 = a3Temperature;
   let worst = 0;
   for (const x of [0.1, 0.2, 0.3, 0.4, 0.5, 0.6]) {
     const model = a3(x), ref = ae3Andrews({ C: x }).value;
     console.log(`  C=${x}: model A3 ${model.toFixed(1)}  Andrews ${ref.toFixed(1)}  resid ${(model - ref).toFixed(1)} C`);
     worst = Math.max(worst, Math.abs(model - ref));
   }
-  assert.ok(worst <= 15, `max |resid| = ${worst.toFixed(1)} C`);
+  assert.ok(worst <= 5, `max |resid| = ${worst.toFixed(1)} C`);
 });
