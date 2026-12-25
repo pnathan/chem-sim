@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>Sn-Pb solder bench (partly validated)</title>
+<style>
+  :root{color-scheme:dark;--bg:#06080c;--panel:#0b0f16;--line:#1f2633;--text:#d6dce8;--muted:#8a94a6;--accent:#ff8c50}
+  *{box-sizing:border-box} html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.45 system-ui,sans-serif}
+  body{display:grid;grid-template-rows:auto 1fr}
+  header{padding:10px 16px;border-bottom:1px solid var(--line);display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+  header h1{font-size:15px;margin:0} header a{color:#7fb8ff} header .note{color:var(--muted)}
+  main{display:grid;grid-template-columns:300px 1fr;min-height:0}
+  aside{background:var(--panel);padding:12px 14px;border-right:1px solid var(--line);overflow:auto}
+  section{padding:14px;overflow:auto}
+  h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:10px 0 6px;font-weight:600}
+  label{display:block;margin:8px 0 2px} output{float:right;font-variant-numeric:tabular-nums}
+  input[type=range]{width:100%} dl{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;margin:0} dt{color:var(--muted)} dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+  button{background:#151b26;color:var(--text);border:1px solid #2a3344;border-radius:6px;padding:6px 10px;cursor:pointer;font:inherit;margin-top:6px}
+  canvas{width:100%;height:360px;display:block;border-radius:6px;background:#0b0f16}
+  .warn{color:#f0c27a} .muted{color:var(--muted)}
+</style></head>
+<body>
+<header><h1>Sn-Pb solder bench</h1><a href="./index.html">Fe-C furnace</a><a href="./alloys.html">Alloy lab</a>
+<span class="note">Partly validated: the eutectic matches NIST's calculated invariant. Heat inputs are literature values (JANAF for Pb; WebElements for Sn). Not yet checked against measured cooling curves.</span></header>
+<main>
+<aside>
+  <h2>Charge</h2>
+  <label>Tin content <output id="xOut"></output></label>
+  <input id="x" type="range" min="0" max="100" step="0.1" value="61.9">
+  <button id="reset">Reset charge (25 C)</button>
+  <h2>Electrode</h2>
+  <label>Power <output id="pOut"></output></label>
+  <input id="p" type="range" min="0" max="0.5" step="0.01" value="0.15">
+  <label>Simulation speed <output id="sOut"></output></label>
+  <input id="s" type="range" min="1" max="60" step="1" value="8">
+  <h2>Readout</h2>
+  <dl>
+    <dt>Temperature</dt><dd id="T">-</dd>
+    <dt>Region</dt><dd id="reg">-</dd>
+    <dt>Liquid (lever rule)</dt><dd id="liq">-</dd>
+    <dt>Elapsed (sim)</dt><dd id="t">-</dd>
+  </dl>
+  <p class="warn">Inputs are literature values, not measured cooling data (milestone M1 open).</p>
+</aside>
+<section>
+  <canvas id="curve"></canvas>
+  <p class="muted">Cooling curve from the bench model. A flat stretch near 182-183 C is the eutectic arrest, where latent heat is released or absorbed at constant temperature.</p>
+</section>
+</main>
+<script type="module" src="./src/solderPage.js"></script>
+</body></html>

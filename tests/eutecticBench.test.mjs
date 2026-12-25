@@ -34,3 +34,12 @@ test('pure Pb and pure Sn melt at their own melting points', () => {
   close(temperatureFromEnthalpy(M, enthalpyFromT(M, 327.5, 0) + 1, 0), 327.5, 1e-3);
   close(temperatureFromEnthalpy(M, enthalpyFromT(M, 231.9, 100) + 1, 100), 231.9, 1e-3);
 });
+
+import { liquidFractionFromEnthalpy } from '../src/model/eutecticBench.js';
+test('liquid fraction on the eutectic plateau follows enthalpy (linear across the latent heat)', () => {
+  const H1 = enthalpyFromT(M, 183, 61.9);
+  close(liquidFractionFromEnthalpy(M, H1, 61.9), 0, 1e-12);
+  const L = 0.619 * M.latent_kJkg.Sn + 0.381 * M.latent_kJkg.Pb; // composition-weighted latent heat at 61.9 wt% Sn (~45.3)
+  close(liquidFractionFromEnthalpy(M, H1 + L / 2, 61.9), 0.5, 1e-9);
+  close(liquidFractionFromEnthalpy(M, H1 + L + 5, 61.9), 1, 1e-12);
+});

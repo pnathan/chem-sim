@@ -80,3 +80,15 @@ export function step(mat, state, P_kW, dt, p) {
 }
 
 export const DEFAULTS_SNPB = { chargeMass_kg: 0.5, area_m2: 0.01, emissivity: 0.3, coupling: 0.6, wallT_K: 298.15 };
+
+// Liquid fraction from enthalpy. On the latent plateau, temperature alone does not fix the liquid
+// fraction; the enthalpy does (linear in H across the latent heat, as in enthalpyFromT).
+export function liquidFractionFromEnthalpy(mat, H, x) {
+  const { Ts, TL } = breakpoints(mat, x);
+  const H1 = hSolid(mat, Ts, x), L = latent(mat, x);
+  // At the eutectic composition Ts === TL: the melt is isothermal, and the enthalpy still gives a
+  // linear liquid fraction across the latent heat (heat balance), so no special case is needed.
+  if (H <= H1) return 0;
+  if (H >= H1 + L) return 1;
+  return (H - H1) / L;
+}
