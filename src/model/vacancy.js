@@ -25,12 +25,12 @@ function quench(md, { fixed = null, maxSteps = 4000, ftol = 1e-4, dt = 0.2 } = {
 }
 const energy = (md) => md.peRaw;     // unshifted pair energies within the cutoff (eV)
 
-export function vacancyEnergies(pot, a = pot.a0, cells = 4) {
-  const perfect = new MorseMD({ pot, cells, a, T: 0.001, seed: 1 });
+export function vacancyEnergies(pot, a = pot?.a0, cells = 4, make = () => new MorseMD({ pot, cells, a, T: 0.001, seed: 1 })) {
+  const perfect = make();
   perfect.v.fill(0); perfect.computeForces();
   const N = perfect.n, Ep = energy(perfect), uTail = perfect.tailEnergyPerAtom();
   // vacancy at atom 0 (origin); migrating neighbour at (a/2, a/2, 0)
-  const md = new MorseMD({ pot, cells, a, T: 0.001, seed: 1 });
+  const md = make();
   const find = (p) => { for (let i = 0; i < md.n; i++) if (Math.hypot(md.x[3 * i] - p[0], md.x[3 * i + 1] - p[1], md.x[3 * i + 2] - p[2]) < 0.1 * a) return i; return -1; };
   const nb = find([a / 2, a / 2, 0]); if (nb < 0) throw new Error('neighbour not found');
   const nbPos = [md.x[3 * nb], md.x[3 * nb + 1], md.x[3 * nb + 2]];
@@ -41,7 +41,7 @@ export function vacancyEnergies(pot, a = pot.a0, cells = 4) {
   const Ef = Ev - ((N - 1) / N) * Ep - uTail;
   // saddle: put the neighbour at the midpoint between its site and the vacancy site (origin)
   const j = find(nbPos.map((v) => v)) >= 0 ? find(nbPos) : -1;
-  const sad = new MorseMD({ pot, cells, a, T: 0.001, seed: 1 });
+  const sad = make();
   const nb2 = (() => { for (let i = 0; i < sad.n; i++) if (Math.hypot(sad.x[3 * i] - a / 2, sad.x[3 * i + 1] - a / 2, sad.x[3 * i + 2]) < 0.1 * a) return i; })();
   removeAtom(sad, 0);
   const nb3 = nb2 - 1;

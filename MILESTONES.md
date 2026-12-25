@@ -124,3 +124,12 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
 - E_f is near the cohesive energy, as any pair potential requires (tested). Recalled experiment: Cu E_f 1.28 eV, Q 2.04 eV, so the model's self-diffusion
   activation energy is about 2x too high (known failure, `todo`). Consequence: the Potts grain-boundary activation energy (0.8 eV) is NOT taken from the
   atomic model; it stays an assumed, labelled input. A many-body (EAM-type) potential would be needed to derive it.
+
+### EAM Cu (Mishin et al. 2001; NIST setfl table src/data/eam/Cu01.eam.alloy)  -- M4
+- src/model/eamMD.js (setfl parser, Hermite splines, analytic forces; force = -grad E verified numerically), src/model/eamProps.js, tests/eam.test.mjs.
+- Cohesive energy -3.540 eV; NVE drift 6e-6 / 1000 steps.
+- Consistency (fitted by the authors): C11 169.9, C12 122.8, C44 76.1 GPa (Morse: 173.9 / 122.8 / 122.8; the Cauchy relation is now broken as in real Cu); E_f 1.274 eV.
+- Held out: E_m 0.689 eV (experiment about 0.7-0.8, recalled); Q = E_f + E_m = 1.96 eV vs 2.04 eV recalled (-4 %); Morse gave 3.95 eV.
+- Held out: MELTING POINT by solid-liquid coexistence (4x4x8, 40 ps, scripts/coexistence.mjs 'T' 40 eam; 2026-12-25): solid grows at 1150 and 1275 K, melts at 1400 and 1525 K,
+  so Tm = 1275-1400 K (midpoint about 1340 K) vs 1358 K measured, inside +/-10 %. Morse gave about 2275 K (+67 %). Not in the automated test (about 2 minutes per temperature).
+- Standing target (user, 2026-12-25): numbers within +/-10 % of measurement or better, atomic model first, new elements should follow from the atomic model.

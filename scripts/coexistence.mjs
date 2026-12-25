@@ -3,10 +3,13 @@
 // Stage 2: the whole box is run at the target temperature (NPT, Berendsen). The crystalline density wave along z,
 //   A(t) = | (1/N) sum_j exp(i k z_j) |,  k = 4 pi / a  (the (200) layer spacing),
 // is recorded; it grows if the solid advances (T < Tm) and decays if it melts (T > Tm).
+import fs from 'node:fs';
 import { MorseMD, INTERNAL_TIME_FS } from '../src/model/morseMD.js';
-const T = Number(process.argv[2]), prodPs = Number(process.argv[3] || 40);
+import { EamMD, parseSetfl } from '../src/model/eamMD.js';
+const T = Number(process.argv[2]), prodPs = Number(process.argv[3] || 40), model = process.argv[4] || 'morse';   // model: morse | eam
 const dt = 0.2, psPerStep = (dt * INTERNAL_TIME_FS) / 1000, kB = 8.617333262e-5;
-const md = new MorseMD({ nx: 4, ny: 4, nz: 8, a: 3.6265, T: 300, seed: 11 });
+const table = model === 'eam' ? parseSetfl(fs.readFileSync(new URL('../src/data/eam/Cu01.eam.alloy', import.meta.url), 'utf8')) : null;
+const md = table ? new EamMD({ table, nx: 4, ny: 4, nz: 8, a: 3.63, T: 300, seed: 11 }) : new MorseMD({ nx: 4, ny: 4, nz: 8, a: 3.6265, T: 300, seed: 11 });
 const regionRescale = (zlo, zhi, Tt) => {
   let ke = 0, cnt = 0;
   for (let i = 0; i < md.n; i++) { const z = md.x[3 * i + 2]; if (z >= zlo && z < zhi) { ke += md.v[3 * i] ** 2 + md.v[3 * i + 1] ** 2 + md.v[3 * i + 2] ** 2; cnt++; } }
