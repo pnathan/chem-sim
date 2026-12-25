@@ -32,6 +32,7 @@ export function morsePotential(symbol) {
 //   Cu 1.18 (the model is too stiff: its bulk coexistence melting point is about 2275 K vs 1358 K real); Al 0.95; Ni 0.95.
 // Pb: the derived potential is far too stiff: the slab did not melt up to 2.6 x the real melting point, so Pb is NOT offered.
 // Cu now runs the EAM table (src/render/mdView.js): its slab melts at 1397 K (ratio 1.03), so no mapping is applied (1.0). Morse Cu would have needed 1.18.
-export const SLAB_MELT_RATIO = { Cu: 1.0, Al: 887 / 933.47, Ni: 1641 / 1728 };
-export const MD_METALS = ['Cu', 'Al', 'Ni'];
+// Al (Mendelev 2008) and Fe (Mendelev 2003 #5) EAM: bulk coexistence melting points are +0.2 % and +7.7 % from measured (MILESTONES.md); slab ratios are set to 1.0 and checked in the browser.
+export const SLAB_MELT_RATIO = { Cu: 1.0, Al: 1.0, Fe: 1.0, Ni: 1641 / 1728 };
+export const MD_METALS = ['Cu', 'Al', 'Ni', 'Fe'];
 export const MD_REJECTED = { Pb: 'derived Morse potential far too stiff: slab did not melt up to 2.6 x Tm (10 K/ps)' };

@@ -95,7 +95,7 @@ test('each derived potential recovers its own inputs through the lattice sum (co
 });
 
 test('registry: Cu, Al, Ni offered with measured slab ratios; Pb rejected with the reason recorded', () => {
-  assert.deepEqual(MD_METALS, ['Cu', 'Al', 'Ni']);
+  assert.deepEqual(MD_METALS, ['Cu', 'Al', 'Ni', 'Fe']);
   for (const m of MD_METALS) assert.ok(SLAB_MELT_RATIO[m] > 0.5 && SLAB_MELT_RATIO[m] < 2);
   assert.ok(MD_REJECTED.Pb);
   assert.ok(morsePotential('Cu').status.startsWith('verified'));

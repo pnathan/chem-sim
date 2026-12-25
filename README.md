@@ -100,7 +100,7 @@ Current status (`npm test`): 34 passing, 2 known failures (the Fe Cp consistency
 | Cu-Sn (0-14.3 wt% Sn) | Liquidus/solidus digitised from the NIST calculated diagram | Calculated diagram, +/-3 C pixel accuracy |
 | Fe-C | `index.html` furnace (physics heat capacity, known 2-5 % low) | See known failures above |
 
-Cu has a live molecular dynamics view (256-atom slab) running the Mishin et al. (2001) EAM potential from the NIST table; its melting point by coexistence is 1275-1400 K vs 1358 K measured, so no temperature mapping is applied. Al and Ni still use Morse pair potentials (derived, uncertain, and mapped to the bench with a labelled visual ratio); an EAM table for them is the next replacement.
+Cu has a live molecular dynamics view (256-atom slab) running the Mishin et al. (2001) EAM potential from the NIST table; its melting point by coexistence is 1275-1400 K vs 1358 K measured, so no temperature mapping is applied. Al (Mendelev 2008) and Fe (Mendelev 2003 #5, shown for the Fe-C bench as pure iron) also run EAM tables; their coexistence melting points are +0.2 % and +7.7 % from measured (MILESTONES.md). Ni still uses a Morse pair potential (derived from recalled inputs, mapped to the bench with a labelled visual ratio).
 
 Alloy heat values are composition-weighted from the pure metals; the enthalpy of mixing is ignored. No material has a measured cooling curve to validate against.
 

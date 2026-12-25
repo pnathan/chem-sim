@@ -167,16 +167,17 @@ function frame(now) {
     $('atomNote').textContent = `${ds.sym}: ${ELEMENTS[ds.sym].rtStructure}; this structure is not drawn here.`;
   }
   atoms.render(dt);
-  const isMd = MD_METALS.includes(sel.value);
+  const mdSym = sel.value === 'Fe-C' ? 'Fe' : sel.value;   // Fe-C bench: the iron matrix is simulated; carbon is not in this atomic model yet
+  const isMd = MD_METALS.includes(mdSym);
   $('mdwrap').style.display = isMd ? 'block' : 'none';
   if (isMd) {
-    const ratio = SLAB_MELT_RATIO[sel.value];
-    if (!mdView) mdView = createMdView($('md'), { symbol: sel.value, ratio });
-    else if (mdView.symbol !== sel.value) mdView.load(sel.value, ratio);
+    const ratio = SLAB_MELT_RATIO[mdSym];
+    if (!mdView) mdView = createMdView($('md'), { symbol: mdSym, ratio });
+    else if (mdView.symbol !== mdSym) mdView.load(mdSym, ratio);
     mdView.setBenchTemperatureK(T + 273.15);
     mdView.update(); mdView.render();
     const st = mdView.state();
-    $('mdNote').textContent = `MD thermostat ${st.Ttarget.toFixed(0)} K (bench ${(T + 273.15).toFixed(0)} K x ${ratio.toFixed(2)}); measured ${st.T.toFixed(0)} K. Slab ${st.liquid ? 'liquid (atoms have diffused)' : 'solid'}; mean-squared displacement ${st.msd.toFixed(1)} A^2. Colour: blue near its lattice site, orange far from it.`;
+    $('mdNote').textContent = `MD thermostat ${st.Ttarget.toFixed(0)} K (bench ${(T + 273.15).toFixed(0)} K x ${ratio.toFixed(2)}); measured ${st.T.toFixed(0)} K. Slab ${st.liquid ? 'liquid (atoms have diffused)' : 'solid'}; mean-squared displacement ${st.msd.toFixed(1)} A^2. Colour: blue near its lattice site, orange far from it.${sel.value === 'Fe-C' ? ' Pure iron (bcc, non-magnetic EAM): carbon, the ferrite-austenite change and the Fe-C liquidus are not in this model yet.' : ''}`;
   }
   bench3d.update({ TC: T, meltFrac: liq, power_kW: P / Math.max(0.1, Number($('p').max)) * 8 });
   bench3d.render();
