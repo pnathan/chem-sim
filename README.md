@@ -100,6 +100,8 @@ Current status (`npm test`): 34 passing, 2 known failures (the Fe Cp consistency
 | Cu-Sn (0-14.3 wt% Sn) | Liquidus/solidus digitised from the NIST calculated diagram | Calculated diagram, +/-3 C pixel accuracy |
 | Fe-C | `index.html` furnace (physics heat capacity, known 2-5 % low) | See known failures above |
 
+Cu also has a live molecular dynamics view (Morse pair potential, 256-atom slab). Its parameters are verified against the NIST tabulation, but the model melts at about 2275 K (vs 1358 K real), so the view maps bench temperature to the thermostat with a visual calibration.
+
 Alloy heat values are composition-weighted from the pure metals; the enthalpy of mixing is ignored. No material has a measured cooling curve to validate against.
 
 ## Next steps, in order

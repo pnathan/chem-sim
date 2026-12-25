@@ -7,6 +7,7 @@ import { SYSTEMS } from './data/systems.js';
 import { ELEMENTS } from './data/elements.js';
 import { createAtomsView } from './render/atomsView.js';
 import { createBench } from './render/bench.js';
+import { createMdView } from './render/mdView.js';
 import { createMicroView, grainCountFromRate } from './render/microView.js';
 import { latticeAt } from './model/materialState.js';
 import { solidusT, liquidusT } from './model/feC.js';
@@ -30,6 +31,12 @@ let cur, x, state; const hist = []; const canvas = $('curve');
 const atoms = createAtomsView($('atoms'));
 const micro = createMicroView($('micro'));
 const bench3d = createBench($('macro'));
+// Live MD is available for Cu only (Morse pair potential, verified parameters). Bench temperature is mapped to the MD thermostat with a
+// visual calibration: the 256-atom free-surface slab starts to diffuse near 1400 K and runs away by 1600 K in this model, so the MD target
+// is 1.18 x the bench temperature (1600 / 1358) to make it melt where the bench does. The model's bulk melting point (coexistence) is
+// about 2275 K (+/-125), 67 % above the real 1358 K; the slab number is a visual calibration, not a prediction.
+const MD_RATIO = 1600 / 1358;
+let mdView = null;
 requestAnimationFrame(() => bench3d.resize());  // the container is laid out after module load
 
 // Structure shown for the charge: the element's own lattice (cubic only), or the matrix element for alloys.
@@ -160,6 +167,15 @@ function frame(now) {
     $('atomNote').textContent = `${ds.sym}: ${ELEMENTS[ds.sym].rtStructure}; this structure is not drawn here.`;
   }
   atoms.render(dt);
+  const isCu = sel.value === 'Cu';
+  $('mdwrap').style.display = isCu ? 'block' : 'none';
+  if (isCu) {
+    if (!mdView) { mdView = createMdView($('md'), { ratio: MD_RATIO }); }
+    mdView.setBenchTemperatureK(T + 273.15);
+    mdView.update(); mdView.render();
+    const st = mdView.state();
+    $('mdNote').textContent = `MD thermostat ${st.Ttarget.toFixed(0)} K (bench ${(T + 273.15).toFixed(0)} K x ${MD_RATIO.toFixed(2)}); measured ${st.T.toFixed(0)} K. Slab ${st.liquid ? 'liquid (atoms have diffused)' : 'solid'}; mean-squared displacement ${st.msd.toFixed(1)} A^2. Colour: blue near its lattice site, orange far from it.`;
+  }
   bench3d.update({ TC: T, meltFrac: liq, power_kW: P / Math.max(0.1, Number($('p').max)) * 8 });
   bench3d.render();
   if (isLiquid) micro.draw({ mode: 'liquid' });

@@ -90,3 +90,15 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
 - Not wired into the UI as a prediction. Closing the gap needs a nucleation model calibrated to a measured TTT/CCT dataset (not found).
 - Modelable routes still to build: classical nucleation theory for the nucleation rate (interfacial energy and driving force); a spin model (Heisenberg
   on bcc, J set by the measured Tc) for the Curie anomaly; a multicomponent Gibbs-energy (CALPHAD-style) model for alloy elements.
+
+### Molecular dynamics (M4): Morse Cu
+- src/model/morseMD.js, src/model/morseLattice.js, scripts/coexistence.mjs; tests/morse.test.mjs. Live view for Cu on bench.html (src/render/mdView.js).
+- Potential: Girifalco & Weizer (1959) Morse; parameters recovered from the NIST tabulation (D 0.3429 eV, alpha 1.3588 /A, r0 2.866 A; fit RMS 1e-10 eV).
+- Consistency (FITTED quantities): lattice sum a 3.606 A (exp 3.615), E -3.543 eV (about -3.5), B 139.8 GPa (about 137). MD at 5 K: a 3.6153 A, E -3.517 eV.
+- Held-out: C11 173.9 / C12 122.8 within 3 % of recalled experiment (168.4 / 121.4); C44 122.8 vs 75.4 fails (pair potential: C12 = C44).
+- Held-out MELTING POINT: solid-liquid coexistence (4x4x8 cells, 40 ps per temperature, 2026-12-25): the solid grows at 1100-2150 K and melts at 2400 K, so the model's
+  Tm is about 2275 K (bracket 2150-2400 K, +/-125), 67 % above the real 1358 K. A pair potential this stiff (beta = alpha r0 = 3.9) overestimates melting
+  although it reproduces cohesive energy, lattice constant and bulk modulus. Small system and short runs: the bracket is coarse.
+- Perfect periodic crystal: no melting up to 2100 K at 5 K/ps (superheating). A free-surface slab diffuses from about 1400 K and runs away by 1600 K (10 K/ps).
+- The bench view maps bench temperature to the MD thermostat with a visual ratio 1600 / 1358 = 1.18 so the slab melts where the bench does. That is a
+  calibration for display, NOT a prediction; it is labelled on the page.
