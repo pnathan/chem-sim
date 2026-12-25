@@ -6,7 +6,7 @@
   "private": true,
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test tests/model.test.mjs tests/alloys.test.mjs tests/eutecticBench.test.mjs tests/materialState.test.mjs tests/cementite.test.mjs tests/sysnpb.test.mjs dist/tests/typed.test.js dist/tests/feCp.test.js",
+    "test": "npm run build && node --test tests/model.test.mjs tests/alloys.test.mjs tests/eutecticBench.test.mjs tests/materialState.test.mjs tests/cementite.test.mjs tests/sysnpb.test.mjs tests/pearlite.test.mjs dist/tests/typed.test.js dist/tests/feCp.test.js",
     "serve": "python3 -m http.server 8000"
   },
   "license": "MIT",

@@ -14,7 +14,12 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
 - Acceptance: held-out Cp and enthalpy within the declared +/-2 % band over 300-900 K.
 - Current status: two known failures (Desai, JANAF), shown as `todo`.
 
-## M3. Microscope view tied to physics
+## M3. Microscope view tied to physics  [growth law implemented, structure only]
+- Seo, Bhadeshia & Suh (2015) eq. (1) read from the page image; implemented in src/model/pearlite.js.
+- Opus review (2026-12-25) found and fixed: s is dimensionless (1), not a length; S_C from eq. 7.
+- Known factors NOT applied: equal lamellae (about 2.5x low), linear boundaries (about 1.6x low), mole vs wt% (about 17 %).
+- Still required: carbon volume diffusivity D_V (composition-weighted, eq. 2) from a source. Not yet found.
+- Validation: Brown & Ridley points are held out for the 2015 D_B only; Frye was used to fit D_B, so not held out.
 - Grain size from a physical model (nucleation and growth), not the illustrative trend.
 - Acceptance: a stated, validated relation for at least one measured grain-size dataset.
 
