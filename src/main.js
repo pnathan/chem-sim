@@ -22,6 +22,9 @@ const bench = createBench(el.benchView);
 const atoms = createAtomsView(el.atoms);
 const diagram = createPhaseDiagram(el.pd);
 
+// Accept ?C=<wt% carbon> from the alloy lab so a catalogue entry loads into the bench.
+const qC = new URLSearchParams(location.search).get('C');
+if (qC !== null && !Number.isNaN(Number(qC))) el.carbon.value = String(Math.min(6.67, Math.max(0, Number(qC))));
 let x = Number(el.carbon.value);
 let state = initialState(x, 25);
 let paused = false;
