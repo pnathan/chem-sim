@@ -53,7 +53,7 @@ three.js r160 is vendored in `vendor/three/` (MIT, see its LICENSE). No build st
 | Liquidus and solidus are straight lines | About 25-30 C off near 2-3 wt% C (liquidus); about 25 C near 0.09 wt% (solidus) | Disclosed |
 | A3 is a straight line | Estimated about 29 C high near 0.3 wt% C. Largest effect on steel: at 0.4 wt% C and 780 C the model gives about 73 % gamma where the curved line gives about 92 % | Disclosed, not fixed |
 | Peritectic (about 1495 C, liquid 0.53 wt%, gamma 0.17 wt%) not resolved | Below about 1495 C and under 0.53 wt% C the solid is delta, and the liquid is present; labelled but not resolved | Disclosed |
-| Solid heat capacity is a linear fit | Solid enthalpy estimated 12-21 % low over 727-1538 C (Curie peak at 770 C and transformation heats omitted). Estimate from memory | Disclosed, not tuned around |
+| Solid heat capacity is a physics model (Debye + electronic + Hillert-Jarl) with no fitting to the table it is tested against. Held-out test: model is 4-5 % low over 300-800 K, against a stated +/-2 % band. Missing: Cp-Cv (anharmonicity) and temperature-dependent Debye theta | Known failure, reported as a todo in `npm test` |
 | No eutectic arrest at 1147 C for hypoeutectic iron | The furnace melts linearly across the window; the lever rule would show a plateau at 1147 C for 2.14-4.30 wt% C | Known gap |
 | Evaporation not modelled | Estimated about 10 % of radiative loss for iron near its melting point, medium confidence. Mn would be much larger | Known gap |
 | Crucible heat capacity not modelled | Heating time underestimated | Known gap |
@@ -69,9 +69,17 @@ reasoning, and slag), alloys beyond Fe-C in the thermal and phase models,
 kinetics (cooling rate, quench, bainite and martensite), and grey and ductile iron.
 The element table already includes Cr, Mn, Ni, Mo, V, Si, Cu, Al, Pb, Sn and Zn for these.
 
+## Validation loop (typed)
+
+Model code lives in `ts/` and compiles to `dist/`. Units are types: `C`, `K`, `wt%`, `at%` and rates cannot be mixed without an explicit conversion. Every quantity records its provenance (`measured`, `assessed`, `literature`, `calibrated`), its sources, and its validity range. A derived value takes the weakest provenance of its inputs.
+
+A held-out test binds a model to a dataset and declares the pass band before the run. Residuals are signed (model minus observed) in natural units. A test that uses fitted points is rejected as a consistency check, not held-out. Failing tests are reported as `todo` with their residual tables, so the failures stay visible rather than hidden.
+
+Current status (`npm test`): 34 passing, 2 known failures (the Fe Cp consistency and held-out tests above).
+
 ## Next steps, in order
 
 1. Resolve the eutectic arrest and the peritectic in `feC.js` and `furnace.js` so the melt fraction matches the lever rule.
-2. Replace the linear solid cp with a tabulated H(T) (JANAF [R3]) including the Curie peak.
+2. Close the Fe Cp gap with physics, not a fit: add Cp-Cv and a temperature-dependent Debye theta, then rerun the held-out test.
 3. Expose emissivity and crucible area as controls.
 4. Add the ore reduction stage.
