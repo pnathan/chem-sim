@@ -10,14 +10,20 @@ import { SYSTEMS } from '../data/systems.js';
 
 const SIGMA = 5.670374419e-8;
 
-// Literature inputs (recalled; to be checked against the CRC Handbook [R1] before use).
+// Inputs, per metal, with checked sources (kJ/kg = J/mol / molar mass):
+//   Pb: JANAF Pb-001/Pb-002 excerpts (janaf.nist.gov): Cp(298.15 K) = 26.836 J/(mol K) -> 0.1295 kJ/(kg K);
+//       liquid Cp at 600.6 K = 30.627 J/(mol K) -> 0.1478; fusion H(liquid)-H(crystal) = 13.273-8.499 = 4.774 kJ/mol
+//       -> 23.0 kJ/kg. Melting point 600.6 K. Status: checked against JANAF (excerpts, not the full table).
+//   Sn: WebElements (secondary, citing NBS): Cp(298.15 K, white) = 27.0 J/(mol K) -> 0.2274 kJ/(kg K);
+//       fusion 7.0 kJ/mol -> 59.0 kJ/kg (secondary; JANAF Sn table not retrieved). Sn liquid Cp: NOT checked.
+// Status: 'partly-checked'. Not validated against measured cooling curves (milestone M1).
 export const SNPB_MATERIAL = {
   name: 'Sn-Pb',
   system: 'SnPb',
-  cpSolid_kJkgK: { Sn: 0.227, Pb: 0.129 },   // approximate, near 298 K
-  cpLiquid_kJkgK: { Sn: 0.255, Pb: 0.160 },  // approximate
-  latent_kJkg: { Sn: 60.5, Pb: 23.0 },       // approximate heats of fusion
-  status: 'literature',
+  cpSolid_kJkgK: { Sn: 0.227, Pb: 0.1295 },
+  cpLiquid_kJkgK: { Sn: 0.255, Pb: 0.1478 },   // Sn liquid: unchecked
+  latent_kJkg: { Sn: 59.0, Pb: 23.0 },
+  status: 'partly-checked',
 };
 
 // Composition helpers. x is wt% Sn.
