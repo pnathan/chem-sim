@@ -47,8 +47,9 @@ export const ALSI_MATERIAL = {
 // (a generic liquid-metal value), and flagged 'assumed'.
 const R_J = 8.314462618;
 const PURE_DATA = {
-  Cu: { cpS: 24.44, cpL: 31.4, dH: 13.26, status: 'recalled' },
-  Al: { cpS: 24.20, cpL: 31.8, dH: 10.71, status: 'recalled' },
+  // Cu and Al: NIST-JANAF Cu-001, Al-001 (read 2026-12-25). Heat of fusion = H(liquid) - H(crystal) at the melting row.
+  Cu: { cpS: 24.442, cpL: 32.844, dH: 13.138, status: 'checked (JANAF Cu-001)' },
+  Al: { cpS: 24.209, cpL: 31.751, dH: 10.711, status: 'checked (JANAF Al-001)' },
   Zn: { cpS: 25.4, cpL: 31.4, dH: 7.32, status: 'recalled' },
   Sn: { cpS: 27.0, cpL: 30.3, dH: 7.03, status: 'partly-checked' },
   Pb: { cpS: 26.836, cpL: 30.627, dH: 4.774, status: 'checked (JANAF excerpts)' },

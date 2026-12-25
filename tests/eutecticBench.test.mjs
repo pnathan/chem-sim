@@ -82,3 +82,15 @@ test('pure-metal round trip below and above melting', () => {
     for (const dT of [50, 200]) close(temperatureFromEnthalpy(m, enthalpyFromT(m, Tm + dT, 0), 0), Tm + dT, 1e-6);
   }
 });
+
+// Source check: Cu and Al inputs equal the NIST-JANAF values read on 2026-12-25 (Cu-001, Al-001).
+// Heat of fusion is H(liquid) - H(crystal) at the melting row: Cu 42.798 - 29.660; Al 28.693 - 17.982 kJ/mol.
+test('Cu and Al thermal inputs match NIST-JANAF', () => {
+  const cu = pureMaterial('Cu'), al = pureMaterial('Al');
+  close(cu.cpSolid_kJkgK.Cu * 63.546, 24.442, 1e-6);
+  close(cu.latent_kJkg.Cu * 63.546 / 1000, 42.798 - 29.660, 1e-6);
+  close(cu.cpLiquid_kJkgK.Cu * 63.546, 32.844, 1e-6);
+  close(al.cpSolid_kJkgK.Al * 26.982, 24.209, 1e-6);
+  close(al.latent_kJkg.Al * 26.982 / 1000, 28.693 - 17.982, 1e-6);
+  close(al.cpLiquid_kJkgK.Al * 26.982, 31.751, 1e-6);
+});
