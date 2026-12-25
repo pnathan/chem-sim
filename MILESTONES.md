@@ -42,7 +42,8 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
 ## Unblock plan (Opus review, 2026-12-25)
 
 ### A. Curie-region Cp gap (M2)
-- Cause (likely): the magnetic term keeps only the closed-form three-term Inden-type expression. Residuals against Haas & Chase (1989) with the full series (n = 15) are -1.2 % at 1000 K and -0.1 % at 1040 K; the three-term form gives -3.8 % and -15 %.
+- CORRECTION (2026-12-25): the three-term form IS the standard Hillert-Jarl/SGTE polynomial for bcc Fe (checked against the coefficients printed in arXiv:1904.09682 eq. S4; test added). The implementation is not a truncation error. Haas & Chase's evaluation uses a longer Inden-type series, so the Curie-region gap is a model-form difference between the CALPHAD magnetic function and that evaluation, not a bug.
+- Original note (kept for the record): the magnetic term keeps only the closed-form three-term Inden-type expression. Residuals against Haas & Chase (1989) with the full series (n = 15) are -1.2 % at 1000 K and -0.1 % at 1040 K; the three-term form gives -3.8 % and -15 %.
 - Not done: the higher-order series coefficients are not verified here, so the full series is NOT implemented yet. Next: obtain the Hillert & Jarl (1978) or Inden (1981) series from a primary source.
 - Circularity: Haas & Chase use the same functional form, so agreement at 1040 K is not independent validation. Exclude +/-10 K around Tc and pre-declare that window.
 - Sources disagree near Tc (Desai 83.8, Haas & Chase 70.6 J/mol K at 1043 K). A +/-2 % band is not meaningful there. A real test needs primary calorimetry cited in those compilations.

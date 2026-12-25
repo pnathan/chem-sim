@@ -122,3 +122,20 @@ test('magnetic term carries the entropy R ln(beta+1) (implementation check)', ()
   const expected = R * Math.log(DEFAULT_PARAMS.beta + 1);
   assert.ok(Math.abs(S - expected) / expected < 0.005, `integral ${S} vs ${expected}`);
 });
+
+
+// Cross-check of hillertJarlG against the published bcc-iron polynomial form of the Hillert-Jarl function,
+// as printed in a Fe-Cr phase-field paper (arXiv:1904.09682, eq. S4):
+//   tau < 1 : f = 1 - 0.9053/tau - 0.153 tau^3 - 6.8e-3 tau^9 - 1.53e-3 tau^15
+//   tau > 1 : f = -[6.471e-2 tau^-5 + 2.037e-3 tau^-15 + 4.278e-4 tau^-25]
+// The printed 6.471e-2 breaks continuity at tau = 1 (f(1-) = -0.0666, f(1+) would be -0.0672); 6.417e-2 restores it, so it is
+// taken as a transposed-digit typo and the continuity-consistent value is used here. The printed coefficients are rounded to 4 digits.
+test('hillertJarlG matches the published bcc-iron polynomial (p = 0.4), within the rounding of the printed coefficients', () => {
+  const fPoly = (t: number) => t < 1
+    ? 1 - 0.9053 / t - 0.153 * t ** 3 - 6.8e-3 * t ** 9 - 1.53e-3 * t ** 15
+    : -(6.417e-2 * t ** -5 + 2.037e-3 * t ** -15 + 4.278e-4 * t ** -25);
+  for (const t of [0.1, 0.3, 0.5, 0.7, 0.9, 0.99, 1.01, 1.1, 1.5, 2.0]) {
+    const mine = hillertJarlG(t, 0.4), ref = fPoly(t);
+    assert.ok(Math.abs(mine - ref) < 2e-3, `tau=${t}: ${mine} vs ${ref}`);
+  }
+});
