@@ -6,6 +6,7 @@ import {
 import { SYSTEMS } from './data/systems.js';
 import { ELEMENTS } from './data/elements.js';
 import { createAtomsView } from './render/atomsView.js';
+import { createBench } from './render/bench.js';
 import { createMicroView, grainCountFromRate } from './render/microView.js';
 import { latticeAt } from './model/materialState.js';
 import { solidusT, liquidusT } from './model/feC.js';
@@ -28,6 +29,8 @@ sel.value = 'Sn-Pb';
 let cur, x, state; const hist = []; const canvas = $('curve');
 const atoms = createAtomsView($('atoms'));
 const micro = createMicroView($('micro'));
+const bench3d = createBench($('macro'));
+requestAnimationFrame(() => bench3d.resize());  // the container is laid out after module load
 
 // Structure shown for the charge: the element's own lattice (cubic only), or the matrix element for alloys.
 const CUBIC = { bcc: 'bcc', fcc: 'fcc', diamond: 'diamond' };
@@ -157,6 +160,8 @@ function frame(now) {
     $('atomNote').textContent = `${ds.sym}: ${ELEMENTS[ds.sym].rtStructure}; this structure is not drawn here.`;
   }
   atoms.render(dt);
+  bench3d.update({ TC: T, meltFrac: liq, power_kW: P / Math.max(0.1, Number($('p').max)) * 8 });
+  bench3d.render();
   if (isLiquid) micro.draw({ mode: 'liquid' });
   else micro.draw({ mode: 'polycrystal', grains: grainCountFromRate(coolingRate()), seed: 7, label: `${cur.mat.name}, ${T.toFixed(0)} C` });
   requestAnimationFrame(frame);

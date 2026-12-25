@@ -47,7 +47,10 @@
   <p class="warn" id="status"></p>
 </aside>
 <section>
-  <canvas id="curve"></canvas>
+  <h2>Bench (human scale)</h2>
+  <div id="macro" style="position:relative;height:300px;border-radius:6px;overflow:hidden;background:#06080c"></div>
+  <p class="muted">Drag to orbit, scroll to zoom. Charge colour follows temperature; the pile settles into a pool as it melts.</p>
+  <canvas id="curve" style="margin-top:12px"></canvas>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">
     <div><h2>Atoms</h2><canvas id="atoms" style="height:240px"></canvas><p class="muted" id="atomNote"></p></div>
     <div><h2>Grains (illustrative)</h2><canvas id="micro" style="height:240px"></canvas><p class="muted">Grain layout is procedural; count follows a cooling-rate trend, not a calibrated law.</p></div>
