@@ -72,3 +72,12 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
   - Seo 2015 Fig. 3 (growth rates) is used for the growth-law test; it gives rates, not start times.
 - Next candidates: Caballero et al. 2000 (Scripta Mater., connection reset earlier), the US Steel atlas of isothermal transformation
   diagrams (catalogue record only), Ridley's 1984 review (not tried).
+
+### Alloy elements on the bench (M5, still open)
+- A steel liquidus/solidus shift by alloying element needs a confirmed formula. A commonly quoted empirical sum (Miettinen-Howe style)
+  was NOT confirmed by search; coefficients vary between sources and additivity only holds below about 6 wt% total alloy.
+- Lead: Sugden & Bhadeshia (1989), "Thermodynamic estimation of liquidus, solidus, Ae3 temperatures, and phase compositions for low
+  alloy multicomponent steels" (https://www.phase-trans.msm.cam.ac.uk/2002/liquidus.pdf). Physics-based (Van't Hoff depression with
+  interaction terms); the poster-style text layer does not give the per-element parameters legibly. Needs the page images or the
+  original paper to implement.
+- Currently implemented for alloying elements: Ms and Ae3 readouts only (Andrews, confirmed).

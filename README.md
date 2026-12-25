@@ -16,6 +16,17 @@ vacuum furnace. It has three layers:
 
 It is a teaching tool. It is not for designing a process or for any safety decision.
 
+## Pages
+
+| Page | What it does |
+|---|---|
+| `index.html` | Fe-C furnace: 3D bench, atoms (ferrite, austenite, liquid, cementite), grains, true-scale pearlite colony, Fe-C diagram, alloying-element readouts (Ms, Ae3) |
+| `bench.html` | Metal bench for 16 materials (11 pure metals, Sn-Pb, Al-Si, Cu-Zn, Cu-Sn, Fe-C): 3D bench, cooling curve, atoms, grains, properties |
+| `alloys.html` | Alloy catalogue with sources, phase diagrams, and lever-rule readouts |
+| `solder.html` | The earlier Sn-Pb-only bench |
+
+Each material shows what is checked and what is recalled; see the coverage table below and `MILESTONES.md`.
+
 ## Run
 
     npm test          # model tests (Node 18+, no dependencies)
