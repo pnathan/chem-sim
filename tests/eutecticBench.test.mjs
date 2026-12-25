@@ -43,3 +43,12 @@ test('liquid fraction on the eutectic plateau follows enthalpy (linear across th
   close(liquidFractionFromEnthalpy(M, H1 + L / 2, 61.9), 0.5, 1e-9);
   close(liquidFractionFromEnthalpy(M, H1 + L + 5, 61.9), 1, 1e-12);
 });
+
+// Measured latent heat check: Chang, Hon & Wang (2004), Materials Transactions 45, 606, states the
+// Sn-37Pb eutectic melts at 183 C with a heat of fusion of 45.2 J/g. Band +/-2 J/g, declared here.
+// Their table lists 104.2 J/g for the same alloy, which exceeds pure Sn (60.6 J/g); that entry is not used.
+test('latent heat at 61.9 wt% Sn agrees with the measured DSC value (45.2 J/g, Chang 2004)', () => {
+  const L = 0.619 * M.latent_kJkg.Sn + 0.381 * M.latent_kJkg.Pb;
+  console.log(`  model latent ${L.toFixed(2)} J/g vs measured 45.2 J/g`);
+  assert.ok(Math.abs(L - 45.2) <= 2, `latent ${L} outside 45.2 +/- 2 J/g`);
+});

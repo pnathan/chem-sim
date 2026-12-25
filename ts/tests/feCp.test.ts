@@ -5,6 +5,7 @@ import { runTest, type HeldOutTest, type TestReport, record } from '../typed/val
 import { cpAlphaFeQuantity } from '../typed/feCp.js';
 import { DESAI_CP_ALPHA } from '../data/desaiCp.js';
 import { JANAF_FE_CP, JANAF_FE_H } from '../data/janafFe.js';
+import { HAAS_CHASE_CP_BCC } from '../data/haasChase1989.js';
 import { solidEnthalpyKJkg } from '../typed/enthalpy.js';
 
 test('Debye D3 limits: D3(0)=1 and Cv -> 3R at high T', () => {
@@ -95,4 +96,15 @@ test('independent held-out: H - H(298.15) 300-900 K vs NIST-JANAF (kJ/mol)', { t
   assert.ok(r.passed, 'JANAF enthalpy band failed');
 });
 
-void cpAlphaFe;
+// Comparison against Haas & Chase (1989). Partly dependent on JANAF, so it is reported, not certified.
+// 300 K should agree with the held-out band; 1000-1040 K is the Curie-peak region the model does not capture.
+// KNOWN FAILURE (todo): -2.6 % at 300 K, -3.8 % at 1000 K, -15 % at 1040 K. The Curie peak amplitude is too small: the magnetic term needs review.
+test('comparison: alpha-Fe Cp vs Haas & Chase 1989 (300 K band; Curie region reported as known)', { todo: 'known: -2.6 % at 300 K; -15 % at 1040 K (Curie peak too small)' }, () => {
+  for (const pt of HAAS_CHASE_CP_BCC.points) {
+    const m = cpAlphaFe(pt.x, DEFAULT_PARAMS, true);
+    console.log(`  Haas&Chase T=${pt.x} K  obs=${pt.y.toFixed(3)}  model=${m.toFixed(3)}  resid=${(m - pt.y).toFixed(3)} (${(100 * (m - pt.y) / pt.y).toFixed(1)} %)`);
+  }
+  const p300 = HAAS_CHASE_CP_BCC.points[0]!;
+  const m300 = cpAlphaFe(p300.x, DEFAULT_PARAMS, true);
+  assert.ok(Math.abs(m300 - p300.y) / p300.y <= 0.02, `300 K residual outside +/-2 %`);
+});

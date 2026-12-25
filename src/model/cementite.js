@@ -1,17 +1,18 @@
 // Cementite (Fe3C), orthorhombic Pnma (No. 62), 12 Fe + 4 C per cell.
-// Lattice and fractional coordinates: CMU Structure Type 055 (S055 Fe3C,
-// https://som.web.cmu.edu/structures/S055-Fe3C.html), read via search excerpt; one refinement.
-// Other refinements (COD entries, Herbstein & Smuts 1964 via AFLOW) differ by a few 0.001 in x,y,z.
-// Status: 'read (search excerpt)'. Not yet checked against the CIF.
+// Source: COD 2300076 = Wood et al. (2004), J. Appl. Cryst. 37, 82, at 300 K
+// (https://www.crystallography.net/cod/2300076.cif). Lattice 5.08395, 6.7558, 4.51728 A.
+// Chosen over the CMU excerpt (one refinement, rounded) and COD 1008725 (Fruchart 1984, wider C-Fe spread).
+// Check: 6 nearest C-Fe distances 1.90-2.11 A (see tests/cementite.test.mjs).
+// Status: CIF read; not validated against a measured diffraction pattern here.
 export const CEMENTITE = {
-  a_pm: 507.87,
-  b_pm: 672.97,
-  c_pm: 451.44,
-  // Asymmetric unit (fractional), with Wyckoff sites.
+  a_pm: 508.395,
+  b_pm: 675.58,
+  c_pm: 451.728,
+  // Asymmetric unit (fractional), Wyckoff sites from the CIF.
   sites: [
-    { el: 'C',  wyck: '4c', x: 0.8810, y: 0.2500, z: 0.4310 },
-    { el: 'Fe', wyck: '4c', x: 0.0440, y: 0.2500, z: 0.8370 },   // Fe I
-    { el: 'Fe', wyck: '8d', x: 0.1810, y: 0.0630, z: 0.3370 },   // Fe II
+    { el: 'C',  wyck: '4c', x: 0.89836, y: 0.2500, z: 0.44669 },
+    { el: 'Fe', wyck: '4c', x: 0.0346,  y: 0.2500, z: 0.83775 },  // Fe2
+    { el: 'Fe', wyck: '8d', x: 0.18459, y: 0.05938, z: 0.33402 }, // Fe1
   ],
 };
 

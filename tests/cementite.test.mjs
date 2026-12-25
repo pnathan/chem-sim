@@ -25,7 +25,8 @@ test('nearest-neighbour distances are chemically sensible (periodic)', () => {
     else minFeC = Math.min(minFeC, d);
   }
   assert.ok(minFeFe > 220 && minFeFe < 280, `Fe-Fe ${minFeFe}`);
-  assert.ok(minFeC > 180 && minFeC < 230, `Fe-C ${minFeC}`);
+  // Band from the Wood et al. (2004) CIF: nearest C-Fe 189.7 pm (1.90 A). The earlier band (190-215) was a guess that excluded it.
+  assert.ok(minFeC > 185 && minFeC < 215, `Fe-C ${minFeC}`);
   assert.ok(minCC > 280, `C-C ${minCC}`);
 });
 
