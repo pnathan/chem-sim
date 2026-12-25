@@ -64,3 +64,11 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
 1. Obtain the full Hillert–Jarl/Inden series from a primary source; re-run the Haas & Chase comparison with the pre-declared exclusion window.
 2. Fetch Seo (2015) and implement the pearlite growth rate, tested on digitised Brown & Ridley points.
 3. Sn-Pb measurement, which needs a person with lab access.
+
+### Transformation kinetics on a cooling path (M3, still open)
+- Needs a measured TTT or CCT dataset to calibrate nucleation (Opus: the weakest, calibrated input). Searched 2026-12-25:
+  - HAL hal-03474136 (0.82C wire, TTT and CCT): behind an Anubis proof-of-work bot check; not accessed (not circumvented).
+  - Seo, Bhadeshia & Suh thesis (2014): growth-rate and microstructure work, no transformation-start times.
+  - Seo 2015 Fig. 3 (growth rates) is used for the growth-law test; it gives rates, not start times.
+- Next candidates: Caballero et al. 2000 (Scripta Mater., connection reset earlier), the US Steel atlas of isothermal transformation
+  diagrams (catalogue record only), Ridley's 1984 review (not tried).
