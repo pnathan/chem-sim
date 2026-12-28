@@ -81,7 +81,7 @@ function renderReadout({ TC, eq, liquid, pnet }) {
   {
     const ct = criticalTemperatures({ C: x, Mn: Number($('mn').value), Cr: Number($('cr').value), Ni: Number($('ni').value), Si: Number($('si').value), Mo: Number($('mo').value) });
     const fmt = (v) => (v === null ? 'n/a' : `${v.toFixed(0)} °C`);
-    $('calp').textContent = `${fmt(ct.a1)} / ${fmt(ct.aEnd)} (${x > 0.77 ? 'Acm' : 'Ae3'}; thermodynamic, additive element effects${ct.inRange ? '' : '; outside the computed range: 0.02-1.4 wt% C, up to 3 wt% each'}${ct.unavailable.length ? '; not available: ' + ct.unavailable.join(', ') : ''})`;
+    $('calp').textContent = `${fmt(ct.a1)} / ${fmt(ct.aEnd)} (${x > 0.77 ? 'Acm' : 'Ae3'}; full equilibrium incl. alloy-element redistribution, additive effects; heating measurements follow paraequilibrium and read higher${ct.inRange ? '' : '; outside the computed range: 0.02-1.4 wt% C, up to 3 wt% each'}${ct.unavailable.length ? '; not available: ' + ct.unavailable.join(', ') : ''})`;
   }
   const ms = msAndrews({ C: x, Mn: Number($('mn').value), Cr: Number($('cr').value), Ni: Number($('ni').value), Mo: Number($('mo').value) });
   el.ms.textContent = `${ms.value.toFixed(0)} °C ± ${ms.sigma.toFixed(0)} (RMS error vs 1,543 measured steels at this carbon)${ms.unreliable ? ' - unreliable below 0.1 wt% C' : ''}${ms.extrapolated ? ' (outside fitted range: ' + ms.outside.join(', ') + ')' : ''}`;

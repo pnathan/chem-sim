@@ -28,3 +28,15 @@ test('suspect cells return null instead of an interpolated artefact (Mo, a1, 0.1
   const r = ct({ C: 0.1, Mo: 2 }); assert.equal(r.a1, null); assert.ok(r.unavailable.length > 0);
   assert.equal(ct({ C: 2.0 }).inRange, false);
 });
+
+// MEASURED data point (Morawiec et al., Materials 2020, 13, 5443, CC BY; steel 0.2 % C, 1.5 % Mn, with S and P): dilatometry on heating at 4 C/min (near equilibrium): Ac1 = 727 C, Ac3 = 882 C.
+// The full-equilibrium CALPHAD values differ: this is documented, not hidden. The measured Ac1 equals the plain Fe-C eutectoid, i.e. the manganese had no effect on it: paraequilibrium behaviour.
+test('KNOWN DEVIATION recorded: full-equilibrium Ae1 within 25 K of the measured Ac1 = 727 C of a 0.2 C-1.5 Mn steel', { todo: 'known: model Ae1 680 C is 47 K low; slow-heating measurements follow paraequilibrium (substitutional Mn does not redistribute)' }, () => {
+  assert.ok(Math.abs(ct({ C: 0.2, Mn: 1.5 }).a1 - 727) < 25);
+});
+test('KNOWN DEVIATION recorded: full-equilibrium Ae3 within 40 K of the measured Ac3 = 882 C of a 0.2 C-1.5 Mn steel', { todo: 'known: model Ae3 795 C is 87 K low; part of this is the heating-rate offset (4 C/min) and paraequilibrium' }, () => {
+  assert.ok(Math.abs(ct({ C: 0.2, Mn: 1.5 }).aEnd - 882) < 40);
+});
+test('the plain Fe-C limit of the same steel is much closer to the measured Ac1/Ac3: Ae1 727 C (measured 727), Ae3 within 55 K of the measured 882 C', () => {
+  const r = ct({ C: 0.2 }); assert.ok(Math.abs(r.a1 - 727) < 2); assert.ok(Math.abs(r.aEnd - 882) < 55, `Ae3 ${r.aEnd}`);
+});
