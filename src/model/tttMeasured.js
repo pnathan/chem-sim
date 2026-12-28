@@ -31,10 +31,15 @@ export const finishMeasured = (TC) => logInterp('finish', TC);
 // Cooling path (Scheil additivity on the interpolated start times): the cooling curve is [{t, TC}, ...] in increasing t. Reports whether pearlite starts above Ms.
 export function coolingOutcome(samples) {
   let I = 0;
+  // Each sample interval is subdivided so that no sub-step spans more than 1 C: the integral then does not depend on how coarsely the history was sampled (a steep surface cooling curve
+  // can step over the whole measured window between two samples).
   for (let i = 1; i < samples.length; i++) {
-    const a = samples[i - 1], b = samples[i], Tm = (a.TC + b.TC) / 2, ts = startMeasured(Tm);
-    if (ts) I += (b.t - a.t) / ts;
-    if (I >= 1) return { pearliteStarts: true, TC: b.TC, t: b.t };
+    const a = samples[i - 1], b = samples[i], n = Math.max(1, Math.ceil(Math.abs(b.TC - a.TC) / 1));
+    for (let j = 0; j < n; j++) {
+      const f0 = j / n, f1 = (j + 1) / n, Tm = a.TC + (b.TC - a.TC) * 0.5 * (f0 + f1), ts = startMeasured(Tm);
+      if (ts) I += ((b.t - a.t) / n) / ts;
+      if (I >= 1) return { pearliteStarts: true, TC: a.TC + (b.TC - a.TC) * f1, t: a.t + (b.t - a.t) * f1 };
+    }
   }
   return { pearliteStarts: false, progress: I };
 }

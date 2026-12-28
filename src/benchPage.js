@@ -10,6 +10,8 @@ import { createBench } from './render/bench.js';
 import { createMdView } from './render/mdView.js';
 import { createMartensiteView, MARTENSITE_MAX_WT } from './render/martensiteView.js';
 import { quenchReport, TTT_EUTECTOID } from './model/tttMeasured.js';
+import { QUENCHANTS, QUENCH_RUN_S, simulateQuench, effectiveH } from './model/quench.js';
+import { drawQuenchChart } from './render/quenchChart.js';
 import { MD_REGISTRY, MD_SYMBOLS, MD_NOT_OFFERED } from './data/mdRegistry.js';
 import { createPottsView } from './render/pottsView.js';
 import { latticeAt } from './model/materialState.js';
@@ -169,6 +171,7 @@ function frame(now) {
   const isFeC = sel.value === 'Fe-C';
   $('martwrap').style.display = isFeC ? 'block' : 'none';
   $('kinwrap').style.display = isFeC ? 'block' : 'none';
+  $('quenchwrap').style.display = isFeC ? 'block' : 'none';
   if (isFeC) {
     const near = Math.abs(x - 0.85) <= 0.1;
     if (!near) $('kinNote').textContent = `No measured transformation-kinetics data for ${x.toFixed(2)} wt% C in this simulator: the only measured anchors are for 0.85 wt% C steel (NBS Circular 495). Set the composition to 0.85 to see them applied.`;
@@ -210,6 +213,47 @@ function frame(now) {
   $('microNote').textContent = `Potts model, 2D: ${ms.grains} grains, mean area ${ms.meanArea.toFixed(1)} sites, ${ms.mcs} Monte Carlo steps since solidification. Grains coarsen at a thermally activated rate (assumed Q = 0.8 eV), so slower cooling gives coarser grains. Size scale is not in micrometres.`;
   requestAnimationFrame(frame);
 }
+
+// Quench panel (Fe-C only): quenchant list, diameter readout, and the simulation on the Quench button.
+for (const [k, q] of Object.entries(QUENCHANTS)) { const o = document.createElement('option'); o.value = k; o.textContent = q.label; $('qMedium').appendChild(o); }
+$('qMedium').value = 'water';
+$('qDia').addEventListener('input', () => { $('qDiaOut').textContent = `${$('qDia').value} mm`; });
+// first sample time at which the series is at or below T (null if never)
+const firstTimeAtOrBelow = (t, arr, T) => { const i = arr.findIndex((v) => v <= T); return i < 0 ? null : t[i]; };
+const timeOrNot = (s, tEnd) => (s == null ? `not within ${tEnd.toFixed(0)} s` : `${s.toFixed(1)} s`);
+function quenchSummary(result, key, dia, T0, xx) {
+  const { t, surface, center } = result;
+  const Q = QUENCHANTS[key];
+  const parts = [`Quenchant: ${Q.label}. Bar diameter ${dia} mm, start ${T0} C, ${xx.toFixed(2)} wt% C.`];
+  parts.push(`Time to cool below 300 C: surface ${timeOrNot(firstTimeAtOrBelow(t, surface, 300), t[t.length - 1])}, centre ${timeOrNot(firstTimeAtOrBelow(t, center, 300), t[t.length - 1])}.`);
+  const t700 = firstTimeAtOrBelow(t, center, 700), t400 = firstTimeAtOrBelow(t, center, 400);
+  parts.push(t700 == null || t400 == null || t400 <= t700
+    ? `Centre mean cooling rate 700 to 400 C: not reached within ${t[t.length - 1].toFixed(0)} s.`
+    : `Centre mean cooling rate 700 to 400 C: ${(300 / (t400 - t700)).toFixed(1)} K/s.`);
+  parts.push(`Grossmann severity H = ${effectiveH(key).grossmannH_per_inch.toFixed(2)} per inch.`);
+  if (Math.abs(xx - 0.85) <= 0.1) {
+    for (const [name, arr] of [['surface', surface], ['centre', center]]) {
+      const q = quenchReport(t.map((tt, i) => ({ t: tt, TC: arr[i] })));
+      parts.push(q.state === 'pearlite' ? `Measured kinetics, ${name}: pearlite started at ${q.TC.toFixed(0)} C after ${q.t.toFixed(1)} s.`
+        : q.state === 'martensite' ? `Measured kinetics, ${name}: about ${(100 * q.fraction).toFixed(0)} % martensite at its final temperature (${q.nowC.toFixed(0)} C).`
+        : q.state === 'austenite' ? `Measured kinetics, ${name}: austenite, no pearlite yet.`
+        : `Measured kinetics, ${name}: not cooled below 727 C.`);
+    }
+  } else {
+    parts.push('No measured transformation kinetics for this carbon content in this simulator; cooling curves only.');
+  }
+  parts.push('Heat-transfer coefficients are typical literature curves scaled to textbook Grossmann severities, not a measurement of your bath. Near the critical cooling rate (about 43 K/s through the nose, from the measured anchors) the outcome is sensitive to those coefficients and skin and core can even swap order; treat borderline cases as uncertain.');
+  return parts.join(' ');
+}
+$('qGo').addEventListener('click', () => {
+  const dia = Number($('qDia').value), key = $('qMedium').value;
+  let T0 = Number($('qT0').value); if (!Number.isFinite(T0)) T0 = 850;
+  T0 = Math.min(1100, Math.max(300, T0));
+  const xx = x;
+  const tEnd = QUENCH_RUN_S[key] ?? 120, result = simulateQuench({ radius_m: dia / 2000, quenchant: key, T0C: T0, x: xx, tEndS: tEnd, sampleS: tEnd / 480 });
+  drawQuenchChart($('qChart'), result);
+  $('qNote').textContent = quenchSummary(result, key, dia, T0, xx);
+});
 
 sel.addEventListener('change', load);
 $('x').addEventListener('input', () => { $('xOut').textContent = `${Number($('x').value).toFixed(1)} ${cur.unit}`; });

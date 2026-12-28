@@ -55,6 +55,14 @@
     <div><h2>Atoms</h2><canvas id="atoms" style="height:240px"></canvas><p class="muted" id="atomNote"></p></div>
     <div id="martwrap" style="display:none;grid-column:1 / span 2"><h2>Iron with carbon: relaxed cell from the atoms (Fe-C EAM)</h2><canvas id="mart" style="height:260px"></canvas><p class="muted" id="martNote"></p></div>
     <div id="kinwrap" style="display:none;grid-column:1 / span 2"><h2>Cooling path: measured transformation kinetics (eutectoid steel only)</h2><p id="kinNote" class="muted"></p></div>
+    <div id="quenchwrap" style="display:none;grid-column:1 / span 2"><h2>Quench a steel bar (heat conduction + quenchant)</h2>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:8px">
+        <label>Quenchant <select id="qMedium"></select></label>
+        <label>Bar diameter <output id="qDiaOut">25 mm</output> <input id="qDia" type="range" min="6" max="100" step="1" value="25"></label>
+        <label>start temperature, C <input id="qT0" type="number" value="850" min="300" max="1100" style="width:6em"></label>
+        <button id="qGo">Quench</button>
+      </div>
+      <canvas id="qChart" style="height:260px"></canvas><p class="muted" id="qNote"></p></div>
     <div id="mdwrap" style="display:none;grid-column:1 / span 2"><h2>Molecular dynamics (Morse pair potential)</h2><canvas id="md" style="height:260px"></canvas><p class="muted" id="mdNote"></p></div>
     <div><h2>Grains (Potts model)</h2><canvas id="micro" style="height:240px;image-rendering:pixelated"></canvas><p class="muted" id="microNote"></p></div>
   </div>
