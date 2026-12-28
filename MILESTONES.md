@@ -185,3 +185,9 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
 - Pt was interrupted by a container restart; Mo, Ta and W had not started. Round 2 (Au lower bracket, Pt, Ni refinement, Mo, Ta, W) is running.
 - The Zhou table's melting points cluster at about -10 % (fcc noble/transition metals), consistent with it being fitted to crystal properties only.
 - Pb, 512 atoms; Ni and Pd, 1000 atoms (cutoff 7.83 A forces 5x5x10 cells).
+
+### Grain-boundary energy from the atoms (M3, first step)
+- src/model/grainBoundary.js: Sigma5 (310)[001] symmetric tilt bicrystal for any single-element fcc EAM table (two boundaries, periodic), rigid-translation scan, FIRE relaxation with the normal box length free.
+- Cu (Mishin 2001): lowest energy 0.905 J/m2 (496 atoms; translation of half a nearest-neighbour distance along the boundary). Other translations: 1.05-1.21; a badly expanded one 2.4.
+  Reference points are recalled simulation values (about 0.9) and a recalled experimental average for general high-angle boundaries (about 0.6 J/m2); there is no experimental value for this boundary, so this is a sanity check, not a validation.
+- NOT yet connected: the Potts grain view still uses an assumed activation energy and prefactor. Using this energy needs a boundary mobility (e.g. from molecular dynamics of a curvature-driven or stress-driven boundary), not yet computed.
