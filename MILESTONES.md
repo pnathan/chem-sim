@@ -265,3 +265,19 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
 - Six metals added to the bench with JANAF fusion and heat-capacity data: Mg, Ti, Co, Zr, Ta, W (JANAF melting points differ slightly from the CRC values kept in elements.js, e.g. Ta 3258 vs 3290 K). Liquid Cp is the value at the melting point.
 - Still constant: liquid Cp (JANAF value at Tm); Ag, Au, Pt, Pd have no table on that server (404) and are not on the bench.
 - Not independently validated: no measured heating curve exists for any bench; the tables are evaluated thermochemical data, not a heating-time measurement.
+
+### CALPHAD thermodynamics for steels: open databases evaluated with pycalphad (2026-12-28)  -- M5, first results
+- Tools: pycalphad 0.13 (open source) in a scratch virtualenv; scripts in scripts/calphad/. Databases are NOT stored in this repository (licences): `cfe_broshe.tdb` ships in the pycalphad package (Fe-C, includes graphite);
+  the MatCalc open steel database `mc_fe_v2.060.tdb` (Povoden-Karadeniz, TU Wien; ODbL 1.0 / DbCL 1.0; 25 elements) downloaded from matcalc.at, found by a Mistral worker and verified by me. It needed a cleaned working copy
+  (scripts/calphad/clean_mcfe.py: MatCalc-specific commands and 4 malformed statements, all for Pd-Mn/B, removed and logged). NIST's solder database (solder.tdb, Kattner) also downloads (Sn-Pb, Cu-Sn, Ag-Cu-Sn ...) and is not yet used.
+- Fe-C, metastable Fe-Fe3C (graphite excluded): peritectic 1494.7 C (known 1495), eutectoid 726.5 C at 0.76 wt% C (727), eutectic 1148.2 C at 4.3 wt% C (1147). With graphite (stable system): eutectic 1153.4, eutectoid 738 (the known graphite-system values).
+- Liquidus vs the 11 NBS cast irons (corrected to equivalent Fe-C): on the six irons with Si <= 1.7 wt% CALPHAD is within -11 to +10 C (mean |diff| 7.8 C) against 29.7 C for the bench's linearised liquidus; the five irons with 2.1-2.9 wt% Si deviate by +33 to +69 C,
+  which reflects the crude Si correction (8 C per wt%, from the same paper) and two samples the authors flag as anomalous, not a verdict on the model (no Fe-C-Si calculation was made).
+- Alloy elements, from the same database (no empirical coefficients): shift of the critical temperatures per wt% X depends strongly on carbon. At 0.1 wt% C the upper critical temperature moves by Mn -34, Ni -31, Cr -12, Si +62, Mo +28 K per wt%
+  (Andrews' fixed Ae3 coefficients: Mn -30, Ni -15.2, Cr -11, Si +44.7, Mo +31.5); at 0.4 wt% C: Mn -21, Ni -21, Cr -6, Si +35, Mo +13. One Mo A1 value at 0.1 wt% C (-350 K) is an artefact (phase detection), flagged.
+- HELD-OUT check against measurement: liquidus depression per wt% of element, CALPHAD at 0.1 wt% C vs the measured coefficients of Roeser & Wensel (1941, Table 5): Mn 5.0 vs 5; Cr 1.8 vs 1.5; Mo 2.5 vs 2; Si 10.6 vs 8; Ni 1.2 vs 4.
+  All within 3 K per wt% (the paper's computed-vs-measured scatter is about 5 K); Ni is 70 % low in relative terms.
+- Integrated: src/data/steelCalphad.js (computed tables, 5 elements x 8 carbon levels x 4 contents, 27 of 640 cells excluded as artefacts), src/model/steelCalphad.js (bilinear interpolation, additive element effects, null for excluded cells), tests/steelCalphad.test.mjs,
+  and a new readout on the Fe-C furnace page ("Ae1 / Ae3 or Acm, CALPHAD") next to the empirical Andrews Ae3. Plain 0.4 wt% C: CALPHAD 787 C vs Andrews 782 C; with 1 wt% Mn: 767 vs 752 C. The two disagree more with alloying, and the CALPHAD values vary with carbon where the Andrews coefficients are fixed.
+- Limitations: alloy-element interactions are not computed (effects added); paraequilibrium and kinetics are not included (these are orthoequilibrium temperatures, higher or lower than measured Ac1/Ac3 on heating at finite rates); the Mo Ae1 values and heavily Si-alloyed low-carbon steels (gamma loop) are excluded;
+  no measured Ae1/Ae3 data set was available to validate the alloy shifts directly (the liquidus depressions are the measured check).
