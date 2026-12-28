@@ -303,3 +303,15 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
 - Full-equilibrium CALPHAD (additive tables): Ae1 680 C (-47 K), Ae3 795 C (-87 K); Andrews Ae3 774 C (-108 K). The plain Fe-C values at 0.2 wt% C (Ae1 727, Ae3 836) are much closer (Ae1 exact, Ae3 -46 K, consistent with a 4 C/min superheating offset).
   Reading: the measured Ac1 equals the Fe-C eutectoid, i.e. the Mn did not move it (paraequilibrium: the substitutional element does not redistribute on laboratory heating timescales); full-equilibrium alloy shifts are an upper limit on the effect and are labelled as such on the page.
   The two deviations are recorded as `todo` tests (they fail by design) so the limitation stays visible. A paraequilibrium calculation (constrained to fixed substitutional ratios) was not done.
+
+### Thermophysical properties from molecular dynamics, EAM Cu and Al (scripts/thermoProps.mjs, 256 atoms, NPT, 6 ps equilibration + 6 ps averaging per temperature; 2026-12-28)
+Reference values for Cp and the heat of fusion are the NIST-JANAF numbers parsed earlier (Cu: Cp(s) at Tm 33.35 J/mol/K, dHfus 13.14 kJ/mol; Al: 32.96 and 10.71); expansion and volume change on melting are RECALLED handbook values (approximate).
+| Quantity | Cu (Mishin) model | Cu reference | Al (Mendelev) model | Al reference |
+|---|---|---|---|---|
+| Cp at the melting point (J/mol/K) | 29.1 (-13 %) | 33.35 (JANAF) | 30.6 (-7 %) | 32.96 (JANAF) |
+| Heat of fusion at the model Tm (kJ/mol) | 11.68 (-11 %) | 13.14 (JANAF) | 10.92 (+2 %) | 10.71 (JANAF) |
+| Volume change on melting | +5.0 % | about +4.2 % (recalled) | +5.9 % | about +6 % (recalled) |
+| Linear expansion 300 K to 0.9 Tm | 1.79 % (mean 19.7e-6 /K) | about 1.9-2.0 % (recalled) | 1.30 % to 842 K (mean 24.0e-6 /K) | about 1.4 % (recalled) |
+- Cp is lower than measured because classical MD has no electronic contribution and the quantum freezing-out at low temperature is absent; the heat of fusion for Cu is 11 % low, just outside the +/-10 % target; the Al values are within it.
+- Single short runs (statistical noise about 2-3 % on Cp from finite differences of H).
+- Worker note: the Zenodo records suggested for open cooling-curve data are unreachable from this environment (403, host not allowed by the network policy); not circumvented.
