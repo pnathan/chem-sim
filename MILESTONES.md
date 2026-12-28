@@ -244,3 +244,13 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
   bcc coexistence runs at 1750-2200 K stayed crystalline. Unsuitable for melt/solidify; not added to the registry.
 - The alpha-gamma transformation itself was NOT simulated: a cubic periodic box with an isotropic barostat cannot follow the Bain strain; a Parrinello-Rahman (cell-shape) barostat and free-energy (or heating/cooling hysteresis) runs are needed. That remains open.
 - Candidates reported by the worker (UNVERIFIED unless noted): Mueller-Erhart-Albe 2007 Fe-C bond-order (Tersoff-format; no NIST entry found), Lee 2006 Fe-C MEAM (NIST page lists it, MEAM engine not built), Chiesa-Derlet-Dudarev magnetic Fe (not seen).
+
+### Pearlite kinetics against measured TTT points (NBS Circular 495, eutectoid 0.85 wt% C steel)  -- M2
+- Measured (public-domain text, Metals Handbook 1948 S-curve): start/finish 900 s / 5 h at 704 C; 5 s / 50 s at 649 C; nose about 566 C: 1 s / 5 s; Ms about 221 C, practically all martensite by about 79 C. Austenite grain size not stated.
+- The growth-limited model of ttt.js is, as declared, a lower bound: model start / measured start = 7e-5 (704 C), 8e-4 (649 C), 2e-3 (566 C) at 30 um grains: 3 to 5 orders of magnitude too early.
+- Classical boundary nucleation added (src/model/nucleation.js, one lumped parameter C): calibrating C on the 704 C point gives 4e-5 to 1e-4 times the measured start at 649 C and at the nose (it fails the held-out points by 4 orders of magnitude).
+  Inverting the measured starts through the same growth law gives the barrier each point REQUIRES: 4.9 eV (704 C), 3.5 eV (649 C), 2.7 eV (566 C), i.e. 58, 44, 37 kT, falling with undercooling with an apparent exponent of 0.3-0.4 (classical theory: 2).
+  CONCLUSION: classical nucleation plus the measured growth law does not explain pearlite start times; a different mechanism (or a growth-rate transient, or a detection-threshold effect) is involved. Not resolved.
+- Consequence: for the eutectoid steel the kinetics are now ANCHORED to measurements (src/model/tttMeasured.js: log-linear interpolation of the three starts, valid only 566-704 C, Scheil additivity along a cooling path), clearly labelled empirical and single-composition.
+  Implied critical cooling rate (no pearlite, linear cooling from 704 C): about 43 K/s. Values of order 100 K/s are commonly quoted for eutectoid steels (recalled; grain-size dependent); the coarse three-point interpolation is a likely cause of the low value. Not validated.
+- Not available in this source: bainite start/finish numbers, other carbon contents, alloy effects.
