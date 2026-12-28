@@ -223,7 +223,7 @@ function tableT(tab, Hq) {   // inverse: monotone non-decreasing H(T); on a jump
 function hSolid(mat, TC, x) { return mat.hSolidTable ? tableH(mat.hSolidTable, TC) : cpSolid(mat, x) * (TC - 25); }
 
 export function enthalpyFromT(mat, TC, x) {
-  if (mat.kind === 'feC') return feEnthalpy(TC, x);
+  if (mat.kind === 'feC') return feEnthalpy(TC, x, mat.shift);
   const { Ts, TL } = breakpoints(mat, x);
   const H1 = hSolid(mat, Ts, x), L = latent(mat, x);
   if (TC <= Ts) return hSolid(mat, TC, x);
@@ -232,7 +232,7 @@ export function enthalpyFromT(mat, TC, x) {
 }
 
 export function temperatureFromEnthalpy(mat, H, x) {
-  if (mat.kind === 'feC') return feTemperature(H, x);
+  if (mat.kind === 'feC') return feTemperature(H, x, mat.shift);
   const { Ts, TL } = breakpoints(mat, x);
   const H1 = hSolid(mat, Ts, x), L = latent(mat, x);
   if (H <= H1) return mat.hSolidTable ? tableT(mat.hSolidTable, H) : 25 + H / cpSolid(mat, x);
@@ -257,7 +257,7 @@ export const DEFAULTS_SNPB = { chargeMass_kg: 0.5, area_m2: 0.01, emissivity: 0.
 export function liquidFractionFromEnthalpy(mat, H, x) {
   if (mat.kind === 'feC') {
     // Same window logic as furnace.js: linear in enthalpy across the latent heat, starting at the solidus.
-    const H1 = feEnthalpy(solidusT(x), x), L = IRON.latentFusion_kJkg;
+    const H1 = feEnthalpy(solidusT(x) + (mat.shift ? mat.shift.dTs : 0), x, mat.shift), L = IRON.latentFusion_kJkg;
     return H <= H1 ? 0 : H >= H1 + L ? 1 : (H - H1) / L;
   }
   const { Ts, TL } = breakpoints(mat, x);

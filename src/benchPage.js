@@ -16,6 +16,7 @@ import { MD_REGISTRY, MD_SYMBOLS, MD_NOT_OFFERED } from './data/mdRegistry.js';
 import { createPottsView } from './render/pottsView.js';
 import { gbActivation } from './data/selfDiffusion.js';
 import { latticeAt } from './model/materialState.js';
+import { alloyMapping } from './model/alloyDiagram.js';
 import { solidusT, liquidusT } from './model/feC.js';
 
 const $ = (id) => document.getElementById(id);
@@ -50,7 +51,7 @@ requestAnimationFrame(() => bench3d.resize());  // the container is laid out aft
 const CUBIC = { bcc: 'bcc', fcc: 'fcc', diamond: 'diamond' };
 function drawnStructure(c, xx, TC) {
   if (c.mat.kind === 'feC') {
-    const lat = latticeAt(xx, TC);
+    const lat = latticeAt(xx, amap.toDiagram(TC));
     if (lat === 'bcc') return { sym: 'Fe (alpha/delta)', structure: 'bcc', a: ELEMENTS.Fe.a_pm, drawable: true };
     if (lat === 'fcc') return { sym: 'Fe (gamma)', structure: 'fcc', a: 364.7, drawable: true };
     if (lat === 'liquid') return { sym: 'Fe', structure: 'fcc', a: 364.7, drawable: true };  // spacing for the hard-sphere liquid
@@ -95,6 +96,7 @@ function load() {
   $('xrow').style.display = cur.alloy ? 'block' : 'none';
   if (cur.alloy) { $('x').max = cur.xMax ?? 100; $('x').value = cur.x0; $('xOut').textContent = `${Number($('x').value).toFixed(1)} ${cur.unit}`; }
   x = cur.alloy ? Number($('x').value) : 0;
+  updateAlloy();
   const pm = powerMax(cur.mat, x);
   $('p').max = pm; $('p').step = pm > 2 ? 0.05 : 0.01; $("p").value = Math.min(pm * 0.75, pm);
   $('pOut').textContent = `${Number($('p').value).toFixed(2)} kW`;
@@ -107,7 +109,7 @@ function load() {
       ['Cp solid', `${(mat.cpSolid_kJkgK[mat.element] * 1000).toFixed(0)} J/(kg K)`],
       ['Latent heat', `${mat.latent_kJkg[mat.element].toFixed(0)} kJ/kg`], ['Structure', el.rtStructure]);
   } else if (mat.kind === 'feC') {
-    rows.push(['Liquidus', `${liquidusT(x).toFixed(0)} C`], ['Solidus', `${solidusT(x).toFixed(0)} C`], ['Components', 'Fe - C'], ['Full model', '<a href="./index.html?C=' + x + '" style="color:#7fb8ff">furnace page</a>']);
+    rows.push(['Liquidus', `${(liquidusT(x) + amap.shift.dTL).toFixed(0)} C`], ['Solidus', `${(solidusT(x) + amap.shift.dTs).toFixed(0)} C`], ['Components', 'Fe - C'], ['Full model', '<a href="./index.html?C=' + x + '" style="color:#7fb8ff">furnace page</a>']);
   } else if (mat.kind === 'tabulated') {
     rows.push(['Liquidus', `${interpRow(mat, x, 1).toFixed(0)} C`], ['Solidus', `${interpRow(mat, x, 2).toFixed(0)} C`], ['Components', `${mat.A} - ${mat.B}`]);
   } else {
@@ -118,8 +120,20 @@ function load() {
   $('status').textContent = `Inputs: ${cur.mat.status}.${cur.mat.kind === 'eutectic' ? ' Eutectic matches NIST/Princeton invariants; cooling shape not validated.' : ''}`;
   reset();
 }
+// Alloy elements (Fe-C only): CALPHAD shifts of the melting window (src/model/alloyDiagram.js), applied when the charge is reset.
+let amap = alloyMapping(0, {});
+const alloyNow = () => ({ Mn: Number($('bmn').value), Cr: Number($('bcr').value), Ni: Number($('bni').value), Si: Number($('bsi').value), Mo: Number($('bmo').value) });
+function updateAlloy() {
+  const isFeC = cur.mat.kind === 'feC';
+  $('alloyrow').style.display = isFeC ? 'block' : 'none';
+  amap = isFeC ? alloyMapping(x, alloyNow()) : alloyMapping(0, {});
+  if (isFeC) cur.mat.shift = amap.shift;
+  $('bAlloyNote').textContent = isFeC ? (amap.note || 'Alloy elements shift the melting window and the critical temperatures (CALPHAD, open steel database); press Reset charge to apply. The phase panels still show the Fe-C diagram.') : '';
+}
+for (const id of ['bmn', 'bcr', 'bni', 'bsi', 'bmo']) $(id).addEventListener('input', () => { $(id + 'Out').textContent = Number($(id).value).toFixed(2); });
 function reset() {
   x = cur.alloy ? Number($('x').value) : 0;
+  updateAlloy();
   state = { t: 0, H: enthalpyFromT(cur.mat, 25, x), x }; hist.length = 0;
 }
 
@@ -139,7 +153,7 @@ function draw() {
   // reference line at the melting point or eutectic
   const refs = cur.mat.kind === 'pure' ? [[cur.mat.TmC, 'melting point']]
     : cur.mat.kind === 'tabulated' ? [[interpRow(cur.mat, x, 1), 'liquidus'], [interpRow(cur.mat, x, 2), 'solidus']]
-    : cur.mat.kind === 'feC' ? [[liquidusT(x), 'liquidus'], [solidusT(x), 'solidus']]
+    : cur.mat.kind === 'feC' ? [[liquidusT(x) + amap.shift.dTL, 'liquidus'], [solidusT(x) + amap.shift.dTs, 'solidus']]
     : [[SYSTEMS[cur.mat.system].eutectic.TE, 'eutectic']];
   for (const [ref, lab] of refs) {
     ctx.strokeStyle = 'rgba(111,179,255,0.6)'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(pad, py(ref)); ctx.lineTo(w - 12, py(ref)); ctx.stroke(); ctx.setLineDash([]);
@@ -212,7 +226,7 @@ function frame(now) {
   }
   bench3d.update({ TC: T, meltFrac: liq, power_kW: P / Math.max(0.1, Number($('p').max)) * 8 });
   bench3d.render();
-  const solidusC = cur.mat.kind === 'pure' ? cur.mat.TmC : cur.mat.kind === 'tabulated' ? interpRow(cur.mat, x, 2) : cur.mat.kind === 'feC' ? solidusT(x) : SYSTEMS[cur.mat.system].eutectic.TE;
+  const solidusC = cur.mat.kind === 'pure' ? cur.mat.TmC : cur.mat.kind === 'tabulated' ? interpRow(cur.mat, x, 2) : cur.mat.kind === 'feC' ? solidusT(x) + amap.shift.dTs : SYSTEMS[cur.mat.system].eutectic.TE;
   const gb = gbActivation(cur.mat.kind === 'pure' ? cur.mat.element : cur.mat.kind === 'feC' ? 'Fe' : cur.mat.A);
   micro.update({ simSeconds: sim, TK: T + 273.15, TrefK: solidusC + 273.15, liquid: liq > 0.02, QgbEV: gb.Q_eV });
   micro.draw();
