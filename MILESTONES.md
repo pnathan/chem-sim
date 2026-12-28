@@ -210,10 +210,10 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
 - scripts/coexistence.mjs with `alloy:` model: random substitutional Cu-Zn, SAME composition in the crystal half and the (pre-melted) liquid half, 512 atoms, 40 ps per temperature.
   This locates the temperature where a solid and a liquid of equal composition coexist, which lies between the solidus and the liquidus.
 - Pure Cu, this potential: solid grows at 1150 and 1300 K, melts at 1450 and 1600 K: Tm 1300-1450 K (midpoint 1375 K) vs 1358 K measured (+1 %).
-- Cu-30 at% Zn: solid grows at 1000 and 1100 K, melts at 1200 and 1300 K: 1100-1200 K (midpoint 1150 K).
-- Measured Cu-30Zn melting window: about 1188-1228 K (solidus 915 C, liquidus 955 C, recalled); this repo's digitised diagram gives 915-945 C = 1188-1218 K. The upper bracket edge (1200 K) lies inside that window;
-  the midpoint is -4 % from the window centre. The 100 K temperature step is coarse; a finer scan would tighten this.
-- Melting-point depression by 30 at% Zn: model about 225 K (1375 -> 1150), experiment about 155 K (1358 -> 1203): the model over-predicts the depression by about 45 %, although the absolute alloy value is within about 5 %.
+- Cu-30 at% Zn: solid grows at 1000 and 1100 K (40 ps), melts at 1125, 1150, 1175 (60 ps) and 1200, 1300 K (40 ps): equal-composition melting temperature 1100-1125 K (about 1112 K).
+- Measured Cu-30Zn melting window: about 1188-1228 K (solidus 915 C, liquidus 955 C, recalled); this repo's digitised diagram gives 915-945 C = 1188-1218 K. The model value (about 1112 K) is 6 % below the solidus and 8-9 % below the
+  window centre: inside +/-10 %, but at the edge, and below the measured window (an earlier version of this note said the bracket reached into the window; the finer scan does not support that).
+- Melting-point depression by 30 at% Zn: model about 260 K (1375 -> 1112), experiment about 155 K (1358 -> 1203): the model over-predicts the depression by about 65 %.
 - Nothing about the alloy's melting was put in by hand: the lowering emerges from the Cu-Zn potential.
 
 ### Process notes
