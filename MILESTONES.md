@@ -172,3 +172,16 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
   The convention was chosen from the LAMMPS source (as recalled) and that physical argument, NOT from the barrier, but the choice is not independently verified.
 - Debugging record: a first relaxation by damped dynamics at 2 fs did not converge (residual forces 4-6 eV/A) and its c/a values were noise; replaced by FIRE plus a stiffness-matrix box step.
 - NOT yet modelled: ferrite-austenite transformation (bcc only), carbon solubility, cementite formation, the Fe-C liquid.
+
+### Melting survey of the Zhou 2004 table, round 1 (held out; coexistence, 4 temperatures x 40 ps; run 2026-12-25, recorded 2026-12-28)
+| Metal | Solid grows at (K) | Melts at (K) | Model Tm bracket | Measured (K) | Midpoint error | Verdict vs +/-10 % |
+|---|---|---|---|---|---|---|
+| Ni | 1469 | 1642 | 1469-1642 | 1728 | -10 % (bracket -15 to -5) | borderline |
+| Pd | 1554 | 1737 | 1554-1737 | 1828 | -10 % (-15 to -5) | borderline |
+| Ag | 1050 | 1173 | 1050-1173 | 1235 | -10 % (-15 to -5) | borderline |
+| Pb | 631 | 691 | 631-691 | 601 | +10 % (+5 to +15) | borderline |
+| Au | none (melts at all four: 1136, 1270, 1404, 1538) | 1136 | below 1136 | 1337 | worse than -15 % | fails (lower bracket not yet measured) |
+| Al | 550 | 650 | 550-650 | 933 | -36 % | fails (replaced by Mendelev Al) |
+- Pt was interrupted by a container restart; Mo, Ta and W had not started. Round 2 (Au lower bracket, Pt, Ni refinement, Mo, Ta, W) is running.
+- The Zhou table's melting points cluster at about -10 % (fcc noble/transition metals), consistent with it being fitted to crystal properties only.
+- Pb, 512 atoms; Ni and Pd, 1000 atoms (cutoff 7.83 A forces 5x5x10 cells).
