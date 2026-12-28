@@ -63,3 +63,27 @@ test('microstructure outcome does not depend on how finely the cooling history i
     assert.ok(tStart(fine.core) <= tStart(fine.skin) + 1e-9, `${key} ${d} mm: core starts pearlite no later than skin`);
   }
 });
+
+// MEASURED: standard cooling-curve test (ASTM D6200 / ISO 9950 type), MacKenzie, Thermal Processing, Jan 2017, Table 3: 12.5 mm Inconel 600 probe from 850 C into oil at 60 C, no agitation.
+// "Control" oil and the min-max over five used-oil samples: max rate 94.6 (86.0-103.2) C/s at 596 (571-622) C; rate at 300 C 5.9 (4.4-7.4) C/s; time to 600 C 6.8 (5.4-8.2) s; to 400 C 10.5 (8.4-12.6) s; to 200 C 45.7 (35.6-55.8) s.
+// Inconel 600 properties are recalled datasheet-type values: k from 14.8 (20 C) to 27.5 (800 C) W/mK, c = 444 + 0.22 (T - 20) J/kgK, rho 8470 kg/m3, so this is approximate.
+function probeTest(quenchant) {
+  const kTab = [[20, 14.8], [200, 17.4], [400, 20.6], [600, 24.0], [800, 27.5], [1000, 31]];
+  const lerp = (tab, T) => { if (T <= tab[0][0]) return tab[0][1]; for (let i = 0; i < tab.length - 1; i++) if (T <= tab[i + 1][0]) return tab[i][1] + ((tab[i + 1][1] - tab[i][1]) * (T - tab[i][0])) / (tab[i + 1][0] - tab[i][0]); return tab[tab.length - 1][1]; };
+  const A = 0.444, B = 0.00011, props = { k: (T) => lerp(kTab, T), rho: 8470, H: (T) => A * (T - 20) + B * (T - 20) ** 2, T: (H) => 20 + (-A + Math.sqrt(A * A + 4 * B * H)) / (2 * B) };
+  const r = simulateQuench({ radius_m: 0.00625, quenchant, T0C: 850, props, tEndS: 90, sampleS: 0.1, nodes: 20 }), c = r.center, t = r.t;
+  let maxR = 0, iMax = 0; for (let i = 5; i < c.length - 5; i++) { const rate = (c[i - 5] - c[i + 5]) / (t[i + 5] - t[i - 5]); if (rate > maxR) { maxR = rate; iMax = i; } }
+  const i3 = c.findIndex((T) => T < 300), tTo = (T) => t[c.findIndex((v) => v <= T)];
+  return { maxR, TmaxR: c[iMax], rate300: (c[i3 - 5] - c[i3 + 5]) / (t[i3 + 5] - t[i3 - 5]), t600: tTo(600), t400: tTo(400), t200: tTo(200) };
+}
+test('CALIBRATION regression: the fast oil curve reproduces the measured probe test inside the measured ranges (maximum-rate temperature allowed 15 C above the range)', () => {
+  const p = probeTest('oilFast');
+  console.log(`  fast oil probe: max ${p.maxR.toFixed(1)} C/s at ${p.TmaxR.toFixed(0)} C; 300 C rate ${p.rate300.toFixed(1)}; t600 ${p.t600.toFixed(1)}, t400 ${p.t400.toFixed(1)}, t200 ${p.t200.toFixed(1)} s`);
+  assert.ok(p.maxR >= 86 && p.maxR <= 103.2); assert.ok(p.TmaxR >= 571 && p.TmaxR <= 622 + 15); assert.ok(p.rate300 >= 4.4 && p.rate300 <= 7.4);
+  assert.ok(p.t600 >= 5.4 && p.t600 <= 8.2 && p.t400 >= 8.4 && p.t400 <= 12.6 && p.t200 >= 35.6 && p.t200 <= 55.8);
+});
+test('HELD-OUT, qualitative: the generic slow oil gives a maximum probe cooling rate below 60 C/s (the source classes slow oils as below 60, medium 60-90, fast above 90 C/s), and is slower than the fast oil at 600 and 400 C', () => {
+  const slow = probeTest('oil'), fast = probeTest('oilFast');
+  console.log(`  slow oil probe: max ${slow.maxR.toFixed(1)} C/s`);
+  assert.ok(slow.maxR < 60); assert.ok(slow.t600 > fast.t600 && slow.t400 > fast.t400);
+});

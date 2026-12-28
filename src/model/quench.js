@@ -10,11 +10,12 @@ const lerp = (tab, T) => { if (T <= tab[0][0]) return tab[0][1]; for (let i = 0;
 const sortedAsc = (tab) => tab.slice().sort((a, b) => a[0] - b[0]);
 
 // run length (s) that lets a 25-100 mm bar reach the bath temperature, per quenchant
-export const QUENCH_RUN_S = { airStill: 3600, airFan: 1800, oil: 400, water: 150, brine: 150 };
+export const QUENCH_RUN_S = { airStill: 3600, airFan: 1800, oil: 400, oilFast: 400, water: 150, brine: 150 };
 export const QUENCHANTS = {
   airStill: { label: 'Still air', TmediumC: 20, h: (Ts, Tm) => { const T = Ts + 273.15, Ta = Tm + 273.15; return 10 + 0.8 * SIGMA * (T * T + Ta * Ta) * (T + Ta); }, textbookH: [0.01, 0.05], note: 'radiation (emissivity 0.8) plus 10 W/m2K natural convection: computed' },
   airFan: { label: 'Forced air (fan)', TmediumC: 20, h: (Ts, Tm) => { const T = Ts + 273.15, Ta = Tm + 273.15; return 50 + 0.8 * SIGMA * (T * T + Ta * Ta) * (T + Ta); }, textbookH: [0.02, 0.1], note: 'radiation plus about 50 W/m2K forced convection (typical)' },
-  oil: { label: 'Quench oil (60 C, mild agitation)', TmediumC: 60, tab: sortedAsc([[850, 400], [700, 700], [550, 1000], [400, 900], [300, 600], [200, 350], [100, 250], [20, 150]]), textbookH: [0.15, 0.5], note: 'typical mineral-oil boiling curve' },
+  oilFast: { label: 'Fast quench oil (60 C, still; calibrated to a cooling-curve test)', TmediumC: 60, tab: sortedAsc([[20, 200], [100, 250], [200, 300], [300, 330], [347, 420], [400, 1150], [470, 3000], [540, 5400], [600, 2600], [680, 900], [850, 700]]), textbookH: [0.3, 0.9], note: 'CALIBRATED (a fit, not a prediction) to the ASTM D6200-type probe data of MacKenzie 2017, Table 3: 12.5 mm Inconel 600 probe, 850 C, oil at 60 C, no agitation: max cooling rate 94.6 (86-103) C/s at 596 C, 5.9 C/s at 300 C, 6.8 / 10.5 / 45.7 s to 600 / 400 / 200 C' },
+  oil: { label: 'Slow quench oil (60 C, mild agitation)', TmediumC: 60, tab: sortedAsc([[850, 400], [700, 700], [550, 1000], [400, 900], [300, 600], [200, 350], [100, 250], [20, 150]]), textbookH: [0.15, 0.5], note: 'typical mineral-oil boiling curve' },
   water: { label: 'Bucket of water (20 C, still)', TmediumC: 20, tab: sortedAsc([[850, 1200], [700, 1600], [550, 2200], [400, 3000], [300, 4500], [220, 5000], [150, 3500], [100, 2200], [60, 1200], [20, 800]]), textbookH: [0.7, 1.6], note: 'typical still-water boiling curve scaled to the textbook Grossmann severity (about 1.0 per inch)' },
   brine: { label: 'Brine (10 % NaCl, 20 C)', TmediumC: 20, tab: sortedAsc([[850, 2500], [700, 4000], [550, 6000], [400, 7000], [300, 6500], [200, 5000], [100, 2500], [20, 1200]]), textbookH: [1.5, 3.5], note: 'brine breaks the vapour blanket; scaled to the textbook severity (about 2 per inch)' },
 };
