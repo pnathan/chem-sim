@@ -3,7 +3,7 @@
 // orange = far). The thermostat target comes from the bench temperature through a corresponding-states ratio (see below).
 import * as THREE from 'three';
 import { MD_REGISTRY } from '../data/mdRegistry.js';
-import { EamMD, parseSetfl } from '../model/eamMD.js';
+import { EamMD, parseSetfl, parseFuncfl } from '../model/eamMD.js';
 
 // EAM tables (NIST Interatomic Potentials Repository): Cu Mishin et al. 2001, Al Mendelev et al. 2008, Fe Mendelev et al. 2003 (#5). Ni still uses a Morse potential.
 // Loaded once with top-level await; gzipped files are decompressed in the browser.
@@ -24,6 +24,13 @@ function loadZhou() {
   return zhouPromise;
 }
 
+// Meyer-Entel (1998) iron, the one available EAM with a stable fcc phase at high temperature; started as fcc (a = 3.65 A) to show austenite. Free-energy check: fcc is the lower-free-energy phase at 900-1300 K in this potential (MILESTONES.md); loaded on first use.
+let mePromise = null, meTable = null;
+function loadME() {
+  if (!mePromise) mePromise = fetchText('../data/eam/Fe_MeyerEntel1998.eam.gz', true).then((t) => { meTable = parseFuncfl(t); return meTable; });
+  return mePromise;
+}
+
 export function createMdView(canvas, { symbol = 'Cu', ratio = 1, stepsPerFrame = 30 } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -36,15 +43,21 @@ export function createMdView(canvas, { symbol = 'Cu', ratio = 1, stepsPerFrame =
   // Slab: 4x4x4 cells (256 atoms), vacuum added along z by enlarging the box. Barostat is off for a slab.
   let md = null, pot = null, slabH = 0, curSymbol = null, curRatio = ratio;
   let loading = false;
-  function build(tab, elementIndex) {
-    const E = tab.elements[elementIndex], nxy = Math.ceil((2.05 * tab.cutoff) / E.a0);   // lateral size must exceed twice the cutoff
-    pot = { a0: E.a0, nn: E.lattice === 'bcc' ? (E.a0 * Math.sqrt(3)) / 2 : E.a0 / Math.SQRT2 };
-    md = new EamMD({ table: tab, element: elementIndex, nx: nxy, ny: nxy, nz: 4, a: E.a0 * 1.003, T: 300, seed: 21, skipBoxCheck: true });   // checked below, after the vacuum is added
+  function build(tab, elementIndex, over = null) {
+    const E = tab.elements[elementIndex], lat = over ? over.structure : E.lattice, a0 = over ? over.a : E.a0, nxy = Math.ceil((2.05 * tab.cutoff) / a0);   // lateral size must exceed twice the cutoff
+    pot = { a0, nn: lat === 'bcc' ? (a0 * Math.sqrt(3)) / 2 : a0 / Math.SQRT2 };
+    md = new EamMD({ table: tab, element: elementIndex, nx: nxy, ny: nxy, nz: 4, a: a0 * 1.003, structure: lat, T: 300, seed: 21, skipBoxCheck: true });   // checked below, after the vacuum is added
   }
   function load(sym, newRatio) {
     curSymbol = sym; curRatio = newRatio; md = null;
     const entry = MD_REGISTRY[sym];
     if (!entry) throw new Error(`no molecule-view potential for ${sym}`);
+    if (entry.source === 'meyer-entel-fcc') {
+      loading = !meTable;
+      const finish = (tab) => { if (curSymbol !== sym) return; build(tab, 0, { structure: 'fcc', a: 3.65 }); finishLoad(); loading = false; };
+      if (meTable) finish(meTable); else loadME().then(finish);
+      return;
+    }
     if (entry.source === 'zhou') {
       loading = !zhouTable;
       const finish = (tab) => { if (curSymbol !== sym) return; build(tab, tab.elements.findIndex((e) => e.symbol === sym)); finishLoad(); loading = false; };

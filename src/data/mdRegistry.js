@@ -7,6 +7,7 @@ export const MD_REGISTRY = {
   Cu: { source: 'eam-cu', label: 'Mishin et al. 2001 EAM (NIST)', TmModel: [1275, 1400], TmReal: 1358 },
   Al: { source: 'eam-al', label: 'Mendelev et al. 2008 EAM (NIST)', TmModel: [900, 970], TmReal: 933.5 },
   Fe: { source: 'eam-fe', label: 'Mendelev et al. 2003 #5 EAM (NIST), bcc only', TmModel: [1900, 2000], TmReal: 1811 },
+  'Fe-gamma': { source: 'meyer-entel-fcc', label: 'Meyer-Entel 1998 EAM started as fcc (austenite)', TmModel: [0, 0], TmReal: 1811, qualitative: true },
   Ni: { source: 'zhou', label: 'Zhou et al. 2004 EAM (NIST)', TmModel: [1469, 1520], TmReal: 1728 },
   Pb: { source: 'zhou', label: 'Zhou et al. 2004 EAM (NIST)', TmModel: [631, 691], TmReal: 600.6 },
   Ag: { source: 'zhou', label: 'Zhou et al. 2004 EAM (NIST)', TmModel: [1050, 1173], TmReal: 1235 },
@@ -22,6 +23,7 @@ export const MD_NOT_OFFERED = {
   Sn: 'MEAM potentials only; engine not built',
 };
 for (const [sym, e] of Object.entries(MD_REGISTRY)) {
+  if (e.qualitative) { e.TmMid = 0; e.errPct = 0; e.ratio = 1; e.flag = false; continue; }   // no melting bracket: shown at the bench temperature, lattice only
   const mid = (e.TmModel[0] + e.TmModel[1]) / 2;
   e.TmMid = mid; e.errPct = 100 * (mid / e.TmReal - 1);
   e.ratio = Math.abs(e.errPct) < 2 ? 1 : mid / e.TmReal;
