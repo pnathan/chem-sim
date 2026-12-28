@@ -1,0 +1,87 @@
+{
+ "0.02": {
+  "solidus": 1529.1,
+  "liquidus": 1536.4,
+  "bcc_gone": 902.0,
+  "fcc_first": 738.0
+ },
+ "0.1": {
+  "solidus": 1494.7,
+  "liquidus": 1530.0,
+  "bcc_gone": 869.1,
+  "fcc_first": 738.0
+ },
+ "0.2": {
+  "solidus": 1489.3,
+  "liquidus": 1522.2,
+  "bcc_gone": 836.3,
+  "fcc_first": 738.0
+ },
+ "0.4": {
+  "solidus": 1453.1,
+  "liquidus": 1505.7,
+  "bcc_gone": 787.1,
+  "fcc_first": 738.0
+ },
+ "0.6": {
+  "solidus": 1417.9,
+  "liquidus": 1489.8,
+  "bcc_gone": 750.4,
+  "fcc_first": 738.0,
+  "cementite_gone": 327.0
+ },
+ "0.76": {
+  "solidus": 1389.7,
+  "liquidus": 1478.9,
+  "bcc_gone": 738.1,
+  "fcc_first": 738.0,
+  "cementite_gone": 327.0
+ },
+ "1.0": {
+  "solidus": 1347.5,
+  "liquidus": 1462.0,
+  "bcc_gone": 738.1,
+  "fcc_first": 738.0,
+  "cementite_gone": 327.0
+ },
+ "1.4": {
+  "solidus": 1275.5,
+  "liquidus": 1432.4,
+  "cementite_gone": 327.0
+ },
+ "2.0": {
+  "solidus": 1159.3,
+  "liquidus": 1384.3,
+  "cementite_gone": 327.0
+ },
+ "2.5": {
+  "solidus": 1153.4,
+  "liquidus": 1340.9,
+  "cementite_gone": 327.0
+ },
+ "3.0": {
+  "solidus": 1153.4,
+  "liquidus": 1294.5,
+  "cementite_gone": 327.0
+ },
+ "3.5": {
+  "solidus": 1153.4,
+  "liquidus": 1244.7,
+  "cementite_gone": 327.0
+ },
+ "4.3": {
+  "solidus": 1153.4,
+  "liquidus": 1157.8,
+  "cementite_gone": 327.0
+ },
+ "5.0": {
+  "solidus": 1153.4,
+  "liquidus": 1408.7,
+  "cementite_gone": 327.0
+ },
+ "6.0": {
+  "solidus": 1153.4,
+  "liquidus": 1795.4,
+  "cementite_gone": 327.0
+ }
+}

@@ -6,17 +6,28 @@
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { MorseMD, INTERNAL_TIME_FS } from '../src/model/morseMD.js';
-import { EamMD, parseSetfl } from '../src/model/eamMD.js';
+import { EamMD, parseSetfl, parseFuncfl } from '../src/model/eamMD.js';
 const T = Number(process.argv[2]), prodPs = Number(process.argv[3] || 40), model = process.argv[4] || 'morse';   // model: morse | eam
 const dt = 0.2, psPerStep = (dt * INTERNAL_TIME_FS) / 1000, kB = 8.617333262e-5;
 // model: morse | eam (Mishin Cu) | zhou:<Symbol> (Zhou 2004 16-metal table). Melt-preparation temperature scales with the real melting point.
 let md, aLat, Tprep = 4500, nxy = 4;
-if (model.startsWith('file:')) {   // file:<path to single-element setfl / eam.fs>:<Symbol>
-  const [, path, sym] = model.split(':');
+if (model.startsWith('alloy:')) {   // alloy:<path to (gz) setfl>:<host>:<solute>:<solute atom fraction>  - random substitutional fcc alloy, SAME composition in both halves
+  const [, path, host, solute, frac] = model.split(':');
   const raw = fs.readFileSync(path); const tb = parseSetfl((path.endsWith('.gz') ? zlib.gunzipSync(raw) : raw).toString('utf8'));
-  const E = tb.elements.find((e) => e.symbol === sym) || tb.elements[0]; aLat = E.a0 * 1.02;
+  const hi = tb.elements.findIndex((e) => e.symbol === host), si = tb.elements.findIndex((e) => e.symbol === solute);
+  aLat = tb.elements[hi].a0 * (1.02 + 0.0026 * 100 * Number(frac) / 3.615);
   nxy = Math.ceil((2.05 * tb.cutoff) / aLat);
-  md = new EamMD({ table: tb, element: E.symbol, nx: nxy, ny: nxy, nz: 2 * nxy, a: aLat, T: 300, seed: 11 });
+  md = new EamMD({ table: tb, element: hi, nx: nxy, ny: nxy, nz: 2 * nxy, a: aLat, T: 300, seed: 11 });
+  const { randomTypes } = await import('../src/model/alloyLattice.js');
+  md.setTypes(randomTypes(md.n, hi, si, Number(frac), 5)); md.computeForces();
+  Tprep = Number(process.argv[5] || 3.3 * T);
+} else if (model.startsWith('file:')) {   // file:<path to single-element setfl / eam.fs / funcfl (.eam)>:<Symbol>[:<structure>:<equilibrium a>]
+  const [, path, sym, structure, aEq] = model.split(':');
+  const raw = fs.readFileSync(path); const txt = (path.endsWith('.gz') ? zlib.gunzipSync(raw) : raw).toString('utf8');
+  const tb = /\.eam(\.gz)?$/.test(path) ? parseFuncfl(txt) : parseSetfl(txt);
+  const E = tb.elements.find((e) => e.symbol === sym) || tb.elements[0]; aLat = (aEq ? Number(aEq) : E.a0) * 1.02;
+  nxy = Math.ceil((2.05 * tb.cutoff) / aLat);
+  md = new EamMD({ table: tb, element: E.symbol, nx: nxy, ny: nxy, nz: 2 * nxy, a: aLat, T: 300, seed: 11, structure });
   Tprep = Number(process.argv[5] || 3.3 * T);
 } else if (model.startsWith('zhou:')) {
   const sym = model.slice(5);

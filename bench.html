@@ -29,6 +29,14 @@
     <label>Composition <output id="xOut"></output></label>
     <input id="x" type="range" min="0" max="100" step="0.1" value="50">
   </div>
+  <div id="alloyrow" style="display:none">
+    <label>Mn <output id="bmnOut">0.00</output> wt%</label><input id="bmn" type="range" min="0" max="3" step="0.05" value="0">
+    <label>Cr <output id="bcrOut">0.00</output> wt%</label><input id="bcr" type="range" min="0" max="3" step="0.05" value="0">
+    <label>Ni <output id="bniOut">0.00</output> wt%</label><input id="bni" type="range" min="0" max="3" step="0.05" value="0">
+    <label>Si <output id="bsiOut">0.00</output> wt%</label><input id="bsi" type="range" min="0" max="3" step="0.05" value="0">
+    <label>Mo <output id="bmoOut">0.00</output> wt%</label><input id="bmo" type="range" min="0" max="3" step="0.05" value="0">
+    <small class="muted" id="bAlloyNote"></small>
+  </div>
   <button id="reset">Reset charge (25 C)</button>
   <h2>Electrode</h2>
   <label>Power <output id="pOut"></output></label>
@@ -54,8 +62,17 @@
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px">
     <div><h2>Atoms</h2><canvas id="atoms" style="height:240px"></canvas><p class="muted" id="atomNote"></p></div>
     <div id="martwrap" style="display:none;grid-column:1 / span 2"><h2>Iron with carbon: relaxed cell from the atoms (Fe-C EAM)</h2><canvas id="mart" style="height:260px"></canvas><p class="muted" id="martNote"></p></div>
+    <div id="kinwrap" style="display:none;grid-column:1 / span 2"><h2>Cooling path: measured transformation kinetics (eutectoid steel only)</h2><p id="kinNote" class="muted"></p></div>
+    <div id="quenchwrap" style="display:none;grid-column:1 / span 2"><h2>Quench a steel bar (heat conduction + quenchant)</h2>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:8px">
+        <label>Quenchant <select id="qMedium"></select></label>
+        <label>Bar diameter <output id="qDiaOut">25 mm</output> <input id="qDia" type="range" min="6" max="100" step="1" value="25"></label>
+        <label>start temperature, C <input id="qT0" type="number" value="850" min="300" max="1100" style="width:6em"></label>
+        <button id="qGo">Quench</button>
+      </div>
+      <canvas id="qChart" style="height:260px"></canvas><p class="muted" id="qNote"></p></div>
     <div id="mdwrap" style="display:none;grid-column:1 / span 2"><h2>Molecular dynamics (Morse pair potential)</h2><canvas id="md" style="height:260px"></canvas><p class="muted" id="mdNote"></p></div>
-    <div><h2>Grains (Potts model)</h2><canvas id="micro" style="height:240px;image-rendering:pixelated"></canvas><p class="muted" id="microNote"></p></div>
+    <div><h2>Grains (Potts model)</h2><canvas id="micro" style="height:240px;image-rendering:pixelated"></canvas><label>Impurity drag on boundaries <output id="dragOut">3e-6</output> x ideal pure metal <input id="drag" type="range" min="-7" max="0" step="0.1" value="-5.52"></label><p class="muted" id="microNote"></p></div>
   </div>
   <p class="muted">Cooling curve from the bench model. A flat stretch at a metal's melting point, or at a eutectic, is the arrest where latent heat is absorbed or released at constant temperature.</p>
 </section>

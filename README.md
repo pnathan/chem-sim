@@ -102,30 +102,49 @@ checks); melting points, vacancy migration, carbon-in-iron tetragonality and sim
 | Fe (bcc) | Mendelev et al. 2003 #5 | melting 1900-2000 K vs 1811 K (+7.7 %) |
 | Fe-C | Hepburn & Ackland 2008 | martensite c/a slope 0.046-0.048 per wt% C vs 0.045; carbon migration barrier 0.68 vs 0.85 eV (fails) |
 | Cu-Zn | Clement & Auger 2022 | alpha-brass lattice constant within 1 % (consistency only) |
-| Ag, Au, Ni, Pd, Pt, Pb, Mo, Ta, W | Zhou et al. 2004 | static properties within 10 % (consistency); melting under test |
+| Ni, Ag, Au, Pd, Pb, Ta, Pt, Mo, W | Zhou et al. 2004 | static properties within 10 % (consistency); melting: Ta 0 %, Pd/Ag -10 %, Pb +10 %, Ni -13.5 %, Au -17 %, Pt below -15 %, Mo and W above +15 % |
+| Ni | Mishin et al. 1999 | static properties excellent; melting +24 % (fails) |
 
-Known failures are kept visible: the Zhou aluminium melts at about 600 K (measured 933 K); the Morse pair potentials (still used for Ni) fail vacancy and melting checks;
+Known failures are kept visible: the Zhou aluminium melts at about 600 K (measured 933 K); the Morse pair potentials (no longer used by the bench) fail vacancy and melting checks;
 the Fe potentials contain no austenite or magnetism; tin, lead-tin and bronze need a different (MEAM) engine that is not built.
 
 ## Metal bench coverage (`bench.html`)
 
 | Material | Source of its melting behaviour | Status |
 |---|---|---|
-| Pure Cu, Al, Zn, Ni, Cr, Mn, Mo, V, Si | NIST-JANAF tables (cp, heat of fusion, liquid cp) | Checked; Mn solid-state transitions not modelled |
+| Pure Cu, Al, Zn, Ni, Cr, Mn, Mo, V, Si, Mg, Ti, Co, Zr, Ta, W | NIST-JANAF tables: solid enthalpy H(T) (including solid-state transition jumps), liquid cp, heat of fusion | Checked against the tables; the old constant-cp model underestimated the heating energy by 4-56 % and was replaced |
 | Pure Pb | JANAF excerpts | Checked |
 | Pure Sn | WebElements (secondary); JANAF Sn page not found | Partly checked |
 | Sn-Pb, Al-Si | Straight-line eutectic model; invariants match NIST calc (Sn-Pb) and a Cambridge-cited assessment (Al-Si) | Cooling shape not validated |
 | Cu-Zn (0-37 wt% Zn) | Liquidus/solidus digitised from the DoITPOMS diagram | +/-3 C pixel accuracy; figure accuracy unstated |
 | Cu-Sn (0-14.3 wt% Sn) | Liquidus/solidus digitised from the NIST calculated diagram | Calculated diagram, +/-3 C pixel accuracy |
-| Fe-C | `index.html` furnace (physics heat capacity, known 2-5 % low) | See known failures above |
+| Fe-C | `index.html` furnace (physics heat capacity, known 2-5 % low); liquidus checked against 11 measured cast irons (mean 26.5 C); CALPHAD critical temperatures for Mn, Cr, Ni, Si, Mo from an open steel database | See known failures above |
 
-Cu has a live molecular dynamics view (256-atom slab) running the Mishin et al. (2001) EAM potential from the NIST table; its melting point by coexistence is 1275-1400 K vs 1358 K measured, so no temperature mapping is applied. Al (Mendelev 2008) and Fe (Mendelev 2003 #5, shown for the Fe-C bench as pure iron) also run EAM tables; their coexistence melting points are +0.2 % and +7.7 % from measured (MILESTONES.md). Ni still uses a Morse pair potential (derived from recalled inputs, mapped to the bench with a labelled visual ratio).
+Cu has a live molecular dynamics view (256-atom slab) running the Mishin et al. (2001) EAM potential from the NIST table; its melting point by coexistence is 1275-1400 K vs 1358 K measured, so no temperature mapping is applied. Al (Mendelev 2008) and Fe (Mendelev 2003 #5, shown for the Fe-C bench as pure iron) also run EAM tables; their coexistence melting points are +0.2 % and +7.7 % from measured (MILESTONES.md). Ni and Pb use the Zhou table (Ni -13.5 %, Pb +10 % on melting). Each metal's potential and measured melting error is listed in `src/data/mdRegistry.js` and shown on the bench page, with a labelled display mapping of bench temperature to the model's own melting point.
 
-Alloy heat values are composition-weighted from the pure metals; the enthalpy of mixing is ignored. No material has a measured cooling curve to validate against.
+Alloy heat values are composition-weighted from the pure metals; the enthalpy of mixing is ignored. No bench heating or cooling curve has been validated against a measured curve.
+
+**Fe-C extras on the bench page:** a martensite panel (carbon on one octahedral sublattice, relaxed with the Hepburn-Ackland potential: tetragonality slope 0.046-0.048 per wt% C vs the measured 0.045); a kinetics panel that applies measured transformation data for 0.85 wt% C steel (NBS Circular 495) to the simulated cooling curve; and a **quench panel**: a steel bar cooled by air, oil, water or brine through heat conduction with a surface heat-transfer coefficient per quenchant. The conduction solver is verified against the analytic cylinder solution; the oil curves are checked against a measured standard cooling-curve test (the fast oil is calibrated to it); the water and brine curves are typical shapes scaled to textbook Grossmann severities and are not checked against measurements. Borderline outcomes near the critical cooling rate are flagged as uncertain.
 
 ## Next steps, in order
 
-1. Resolve the eutectic arrest and the peritectic in `feC.js` and `furnace.js` so the melt fraction matches the lever rule.
-2. Close the Fe Cp gap with physics, not a fit: add Cp-Cv and a temperature-dependent Debye theta, then rerun the held-out test.
-3. Expose emissivity and crucible area as controls.
-4. Add the ore reduction stage.
+1. A measured heating or cooling curve for at least one bench (none is available offline here).
+2. Water and brine quench curves against measured probe data.
+3. A paraequilibrium option for the CALPHAD critical temperatures (measured Ac1/Ac3 of a Mn steel sit well above the full-equilibrium values).
+4. An austenite-capable iron potential, and atomistic models for tin, solder and bronze (MEAM engine).
+5. Grain-boundary mobility from molecular dynamics, so the grain view stops using assumed constants.
+6. Alloy elements beyond Mn, Cr, Ni, Si, Mo (and their effect on kinetics, heat capacity and the bench page) as simulated inputs; the furnace page now applies the five CALPHAD-covered elements to the melting window.
+
+See `MILESTONES.md` for every measured check, its source and its failures.
+
+## Update 2026-12-28: thermodynamics from CALPHAD, heating and cooling curves
+- Fe-C heating curves (furnace and bench) now use the equilibrium enthalpy from the open MatCalc steel database (pycalphad), checked against NIST-JANAF iron: within 1 % from 300 to 900 K, Curie peak -0.4 %, heat of fusion 247 kJ/kg. The earlier physics-model functions remain as `enthalpyFromTPhysics` for comparison.
+- Quench: austenite is undercooled, so the solver uses the enthalpy of retained austenite (no pearlite arrest). Open issue: the model hardens eutectoid steel in water up to about 25 mm (textbook about 13 mm); the three measured TTT anchors under-resolve the nose.
+- Bench: Mn/Cr/Ni/Si/Mo sliders on the Fe-C material; lead-free solders (Sn-Ag, Sn-Cu, Sn-Bi, Sn-Sb) and pure Sn, Ag, Bi, Sb from the NIST solder database.
+
+## Update 2026-12-28 (second part): atomistic checks with LAMMPS, hardenability, grain growth
+- **Tin, lead, copper (bronze matrix) in MEAM** (LAMMPS, `scripts/lammps/`; the repo's own JS engine has no MEAM): Ko 2018 Sn melts 21 % low; Etesami 2018 Pb-Sn: Pb 0 %, Sn +7 to +11 %; Ko 2021 Ag-Cu-Sn: Cu -5 %. Latent heats are off by -40 % to +35 % depending on the potential. No measured data was used to choose among them.
+- **Austenite:** Frenkel-Ladd free energies of bcc and fcc iron in the Meyer-Entel potential put the alpha-gamma crossing near 550 K (measured 1185 K; no magnetism in the model). Not a quantitative atomistic austenite.
+- **Quench / hardenability:** `src/model/hardenability.js` (Kirkaldy-Venugopalan kinetics, CALPHAD enthalpies with local latent heat, phase-dependent conductivity). Ideal-quench half-martensite diameter within -21 to +17 % of the ASTM A255 factor DI for 1045-1080 and 0.85 C steels; 1020 (+58 %) and 1541 (-40 %) are recorded failures. The bench quench panel reports phase fractions from it.
+- **Grain growth:** the Potts view's time scale comes from an atomistically computed Cu sigma-5 boundary mobility (2e-7 m4/(J s) at 1000 K) times a labelled, assumed impurity-drag factor.
+- Everything above is recorded with its numbers, failures and caveats in MILESTONES.md. The goal (a validated simulator at molecule, microscope and macro levels for all common metals and alloy elements) is not met.

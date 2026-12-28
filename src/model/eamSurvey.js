@@ -4,16 +4,16 @@ import { EamMD } from './eamMD.js';
 
 const EV_A3_TO_GPA = 160.2176634;
 
-function cellFor(table, element, a, strain = [0, 0, 0]) {
+function cellFor(table, element, a, strain = [0, 0, 0], structure) {
   const E = table.elements[typeof element === 'string' ? table.elements.findIndex((e) => e.symbol === element) : element];
   const cells = Math.ceil((2.05 * table.cutoff) / a);
-  const md = new EamMD({ table, element, cells, a, T: 0.001, seed: 1 });
+  const md = new EamMD({ table, element, cells, a, T: 0.001, seed: 1, structure });
   for (let i = 0; i < md.n; i++) { md.x[3 * i] *= 1 + strain[0]; md.x[3 * i + 1] *= 1 + strain[1]; md.x[3 * i + 2] *= 1 + strain[2]; }
   md.Lx *= 1 + strain[0]; md.Ly *= 1 + strain[1]; md.Lz *= 1 + strain[2];
   md.computeForces();
   return { md, E };
 }
-const energyPerAtom = (table, element, a, strain) => { const { md } = cellFor(table, element, a, strain); return md.pe / md.n; };
+const energyPerAtom = (table, element, a, strain, structure) => { const { md } = cellFor(table, element, a, strain, structure); return md.pe / md.n; };
 
 export function staticSurvey(table, element) {
   const E = table.elements[typeof element === 'string' ? table.elements.findIndex((e) => e.symbol === element) : element];

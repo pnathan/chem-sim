@@ -171,9 +171,40 @@ import { solidusT, liquidusT } from '../src/model/feC.js';
 test('Fe-C on the generic bench follows the furnace model: round trip, window, plateau for pure Fe', () => {
   const m = feCMaterial();
   for (const x of [0.4, 2, 4.3]) for (const T of [100, 600, 1000]) close(temperatureFromEnthalpy(m, enthalpyFromT(m, T, x), x), T, 1e-6);
-  // 0.4 wt% C: liquid fraction runs 0..1 across solidus..liquidus
-  const x = 0.4;
-  close(liquidFractionFromEnthalpy(m, enthalpyFromT(m, solidusT(x), x), x), 0, 1e-9);
-  assert.ok(liquidFractionFromEnthalpy(m, enthalpyFromT(m, (solidusT(x) + liquidusT(x)) / 2, x), x) > 0);
-  close(liquidFractionFromEnthalpy(m, enthalpyFromT(m, liquidusT(x) + 1, x), x), 1, 1e-9);
+  // 0.4 wt% C: the liquid fraction (CALPHAD table) runs 0..1 across the table's own solidus..liquidus (about 1453..1506 C), monotonically
+  const x = 0.4; let prev = -1;
+  for (let T = 1400; T <= 1560; T += 5) { const f = liquidFractionFromEnthalpy(m, enthalpyFromT(m, T, x), x); assert.ok(f >= prev - 1e-9); prev = f; }
+  close(liquidFractionFromEnthalpy(m, enthalpyFromT(m, 1400, x), x), 0, 1e-9);
+  assert.ok(liquidFractionFromEnthalpy(m, enthalpyFromT(m, 1480, x), x) > 0.2 && liquidFractionFromEnthalpy(m, enthalpyFromT(m, 1480, x), x) < 0.8);
+  close(liquidFractionFromEnthalpy(m, enthalpyFromT(m, 1560, x), x), 1, 1e-9);
+});
+
+// Measured reference: NIST SRM 741a certificate (read 2026-12-28): tin freezing-plateau temperature (231.928 +/- 0.00053) C on ITS-90.
+test('bench tin melting point agrees with the NIST SRM 741a certified freezing plateau to 0.01 C', async () => {
+  const { pureMaterial } = await import('../src/model/eutecticBench.js');
+  assert.ok(Math.abs(pureMaterial('Sn').TmC - 231.928) < 0.01);
+});
+
+// Pure-metal solid enthalpy now comes from the NIST-JANAF tables (src/data/janafSolid.js). Before 2026-12-28 the bench used a constant solid heat capacity taken at 298 K, which underestimated the
+// energy needed to reach the melting point by 12 % (Cu, Al) to 56 % (Mn) relative to the same tables. These tests check the implementation against the table (it is the data source, so they test
+// the interpolation/inversion, not the data) and document the size of the old error.
+test('pure metals: heating energy to 0.95 Tm matches the JANAF table within 1 % for all metals that have one, and exceeds the old constant-cp energy by 3-60 % (Pb 4 %, Mn 56 % at 0.95 Tm)', async () => {
+  const { pureMaterial, enthalpyFromT, PURE_SYMBOLS } = await import('../src/model/eutecticBench.js');
+  const { JANAF_SOLID } = await import('../src/data/janafSolid.js');
+  const { ELEMENTS } = await import('../src/data/elements.js');
+  let n = 0;
+  for (const s of PURE_SYMBOLS) {
+    const J = JANAF_SOLID[s]; if (!J) continue;
+    const TK = 0.95 * J.Tm_janaf, m = pureMaterial(s), M = ELEMENTS[s].mass_u;
+    let jan = null; for (let i = 0; i < J.H.length - 1; i++) if (TK >= J.H[i][0] && TK < J.H[i + 1][0]) jan = J.H[i][1] + ((J.H[i + 1][1] - J.H[i][1]) * (TK - J.H[i][0])) / (J.H[i + 1][0] - J.H[i][0]);
+    const bench = (enthalpyFromT(m, TK - 273.15, 0) * M) / 1000, oldConst = (J.cpS298 * (TK - 298.15)) / 1000;
+    assert.ok(Math.abs(bench / jan - 1) < 0.01, `${s}: bench ${bench} vs JANAF ${jan}`);
+    assert.ok(jan / oldConst > 1.03 && jan / oldConst < 1.6, `${s}: JANAF / old constant-cp energy = ${(jan / oldConst).toFixed(2)}`);
+    n++;
+  }
+  assert.ok(n >= 15, `${n} metals checked`);
+});
+test('bench offers the six added metals with JANAF thermochemistry (Mg Ti Co Zr Ta W)', async () => {
+  const { PURE_SYMBOLS } = await import('../src/model/eutecticBench.js');
+  for (const s of ['Mg', 'Ti', 'Co', 'Zr', 'Ta', 'W']) assert.ok(PURE_SYMBOLS.includes(s), s);
 });

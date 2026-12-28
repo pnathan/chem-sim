@@ -5,14 +5,14 @@ import { EamMD } from './eamMD.js';
 const EV_A3_TO_GPA = 160.2176634;
 
 function orthoCell(table, a, nx, ny, nz) {
-  const md = new EamMD({ table, cells: 1, a, T: 0.001, seed: 1 });
+  const md = new EamMD({ table, cells: 1, a, T: 0.001, seed: 1, skipBoxCheck: true });
   const bx = a / Math.SQRT2, by = a / Math.SQRT2, bz = a, n = 2 * nx * ny * nz;
   const x = new Float64Array(3 * n); let k = 0;
   for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let l = 0; l < nz; l++) for (const b of [[0, 0, 0], [0.5, 0.5, 0.5]]) {
     x[3 * k] = (i + b[0]) * bx; x[3 * k + 1] = (j + b[1]) * by; x[3 * k + 2] = (l + b[2]) * bz; k++;
   }
   md.mass = new Float64Array(n).fill(table.mass); md.n = n; md.x = x; md.v = new Float64Array(3 * n); md.f = new Float64Array(3 * n); md.x0 = x.slice(); md.disp = new Float64Array(3 * n);
-  md.Lx = nx * bx; md.Ly = ny * by; md.Lz = nz * bz;
+  md.Lx = nx * bx; md.Ly = ny * by; md.Lz = nz * bz; md.assertBox();
   return md;
 }
 function strainedEnergy(table, a, [ex, ey, ez], dims = [5, 5, 4]) {

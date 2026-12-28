@@ -50,3 +50,10 @@ test('model A3 curve vs Andrews Ae3, plain carbon, 0.1-0.6 wt% C', () => {
   }
   assert.ok(worst <= 5, `max |resid| = ${worst.toFixed(1)} C`);
 });
+
+import { msSigmaForCarbon, MS_BENCHMARK } from '../src/model/steelAlloy.js';
+test('Ms uncertainty follows the measured benchmark by carbon range (values from the 1,543-record database; see steelAlloy.js)', () => {
+  assert.equal(msSigmaForCarbon(0.45), 18.7); assert.equal(msSigmaForCarbon(0.2), 31.9); assert.equal(msSigmaForCarbon(0.05), 145.4);
+  assert.equal(MS_BENCHMARK.reduce((s, b) => s + b.n, 0), 1126);   // 605 + 444 + 77 rows with C below 0.6 inside the composition limits
+  assert.equal(msAndrews({ C: 0.05 }).unreliable, true); assert.equal(msAndrews({ C: 0.4 }).unreliable, false);
+});

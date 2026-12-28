@@ -2,8 +2,7 @@
 // in src/model/morseMD.js, drawn as spheres coloured by displacement from the starting lattice site (blue = near its site,
 // orange = far). The thermostat target comes from the bench temperature through a corresponding-states ratio (see below).
 import * as THREE from 'three';
-import { MorseMD } from '../model/morseMD.js';
-import { morsePotential } from '../data/morsePotentials.js';
+import { MD_REGISTRY } from '../data/mdRegistry.js';
 import { EamMD, parseSetfl } from '../model/eamMD.js';
 
 // EAM tables (NIST Interatomic Potentials Repository): Cu Mishin et al. 2001, Al Mendelev et al. 2008, Fe Mendelev et al. 2003 (#5). Ni still uses a Morse potential.
@@ -18,7 +17,12 @@ const EAM_TABLES = {
   Al: parseSetfl(await fetchText('../data/eam/Al_Mendelev2008.eam.fs.gz', true)),
   Fe: parseSetfl(await fetchText('../data/eam/Fe_Mendelev2003_5.eam.fs.gz', true)),
 };
-export const MD_EAM_SYMBOLS = Object.keys(EAM_TABLES);
+// The 16-metal Zhou et al. (2004) table is 3.2 MB gzipped: loaded on first use.
+let zhouPromise = null, zhouTable = null;
+function loadZhou() {
+  if (!zhouPromise) zhouPromise = fetchText('../data/eam/Zhou04_16metals.eam.alloy.gz', true).then((t) => { zhouTable = parseSetfl(t); return zhouTable; });
+  return zhouPromise;
+}
 
 export function createMdView(canvas, { symbol = 'Cu', ratio = 1, stepsPerFrame = 30 } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -31,14 +35,26 @@ export function createMdView(canvas, { symbol = 'Cu', ratio = 1, stepsPerFrame =
 
   // Slab: 4x4x4 cells (256 atoms), vacuum added along z by enlarging the box. Barostat is off for a slab.
   let md = null, pot = null, slabH = 0, curSymbol = null, curRatio = ratio;
+  let loading = false;
+  function build(tab, elementIndex) {
+    const E = tab.elements[elementIndex], nxy = Math.ceil((2.05 * tab.cutoff) / E.a0);   // lateral size must exceed twice the cutoff
+    pot = { a0: E.a0, nn: E.lattice === 'bcc' ? (E.a0 * Math.sqrt(3)) / 2 : E.a0 / Math.SQRT2 };
+    md = new EamMD({ table: tab, element: elementIndex, nx: nxy, ny: nxy, nz: 4, a: E.a0 * 1.003, T: 300, seed: 21, skipBoxCheck: true });   // checked below, after the vacuum is added
+  }
   function load(sym, newRatio) {
-    curSymbol = sym; curRatio = newRatio;
-    if (EAM_TABLES[sym]) {
-      const tab = EAM_TABLES[sym], E = tab.elements[0], nxy = Math.ceil((2.05 * tab.cutoff) / E.a0);   // lateral size must exceed twice the cutoff
-      pot = { a0: E.a0, nn: E.lattice === 'bcc' ? (E.a0 * Math.sqrt(3)) / 2 : E.a0 / Math.SQRT2 };
-      md = new EamMD({ table: tab, nx: nxy, ny: nxy, nz: 4, a: E.a0 * 1.003, T: 300, seed: 21 });
-    } else { pot = morsePotential(sym); pot.nn = pot.a0 / Math.SQRT2; md = new MorseMD({ pot, nx: 4, ny: 4, nz: 4, a: pot.a0 * 1.003, T: 300, seed: 21 }); }
-    md.Lz += 16;                                 // 16 A of vacuum: two free surfaces
+    curSymbol = sym; curRatio = newRatio; md = null;
+    const entry = MD_REGISTRY[sym];
+    if (!entry) throw new Error(`no molecule-view potential for ${sym}`);
+    if (entry.source === 'zhou') {
+      loading = !zhouTable;
+      const finish = (tab) => { if (curSymbol !== sym) return; build(tab, tab.elements.findIndex((e) => e.symbol === sym)); finishLoad(); loading = false; };
+      if (zhouTable) finish(zhouTable); else loadZhou().then(finish);
+      return;
+    }
+    build(EAM_TABLES[sym], 0); finishLoad();
+  }
+  function finishLoad() {
+    md.Lz += 16; md.assertBox();   // slab thickness may be below twice the cutoff; with the vacuum the periodic images in z are separated by more than the cutoff                                 // 16 A of vacuum: two free surfaces
     md.computeForces();
     slabH = 4 * pot.a0;
     camera.position.set(md.Lx * 1.5, slabH * 1.3, md.Lx * 1.5);
@@ -61,6 +77,7 @@ export function createMdView(canvas, { symbol = 'Cu', ratio = 1, stepsPerFrame =
   window.addEventListener('resize', resize); resize();
 
   function update() {
+    if (!md) return;
     for (let k = 0; k < stepsPerFrame; k++) md.step(0.2, { Ttarget, tauT: 10 });
     lastT = md.temperature();
     for (let i = 0; i < md.n; i++) {
@@ -75,8 +92,8 @@ export function createMdView(canvas, { symbol = 'Cu', ratio = 1, stepsPerFrame =
     }
     mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }
-  function render() { renderer.render(scene, camera); }
+  function render() { if (md) renderer.render(scene, camera); }
   // 'liquid' when the mean squared displacement from the lattice has run away (diffusion), else 'solid'.
-  function state() { const msd = md.msd(); return { msd, liquid: msd > 4, T: lastT, Ttarget }; }
+  function state() { if (!md) return { loading: true, msd: 0, liquid: false, T: 0, Ttarget }; const msd = md.msd(); return { msd, liquid: msd > 4, T: lastT, Ttarget, loading: false }; }
   return { setBenchTemperatureK, update, render, state, load, get symbol() { return curSymbol; }, get md() { return md; } };
 }
