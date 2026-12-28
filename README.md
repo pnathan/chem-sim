@@ -112,21 +112,27 @@ the Fe potentials contain no austenite or magnetism; tin, lead-tin and bronze ne
 
 | Material | Source of its melting behaviour | Status |
 |---|---|---|
-| Pure Cu, Al, Zn, Ni, Cr, Mn, Mo, V, Si | NIST-JANAF tables (cp, heat of fusion, liquid cp) | Checked; Mn solid-state transitions not modelled |
+| Pure Cu, Al, Zn, Ni, Cr, Mn, Mo, V, Si, Mg, Ti, Co, Zr, Ta, W | NIST-JANAF tables: solid enthalpy H(T) (including solid-state transition jumps), liquid cp, heat of fusion | Checked against the tables; the old constant-cp model underestimated the heating energy by 4-56 % and was replaced |
 | Pure Pb | JANAF excerpts | Checked |
 | Pure Sn | WebElements (secondary); JANAF Sn page not found | Partly checked |
 | Sn-Pb, Al-Si | Straight-line eutectic model; invariants match NIST calc (Sn-Pb) and a Cambridge-cited assessment (Al-Si) | Cooling shape not validated |
 | Cu-Zn (0-37 wt% Zn) | Liquidus/solidus digitised from the DoITPOMS diagram | +/-3 C pixel accuracy; figure accuracy unstated |
 | Cu-Sn (0-14.3 wt% Sn) | Liquidus/solidus digitised from the NIST calculated diagram | Calculated diagram, +/-3 C pixel accuracy |
-| Fe-C | `index.html` furnace (physics heat capacity, known 2-5 % low) | See known failures above |
+| Fe-C | `index.html` furnace (physics heat capacity, known 2-5 % low); liquidus checked against 11 measured cast irons (mean 26.5 C); CALPHAD critical temperatures for Mn, Cr, Ni, Si, Mo from an open steel database | See known failures above |
 
 Cu has a live molecular dynamics view (256-atom slab) running the Mishin et al. (2001) EAM potential from the NIST table; its melting point by coexistence is 1275-1400 K vs 1358 K measured, so no temperature mapping is applied. Al (Mendelev 2008) and Fe (Mendelev 2003 #5, shown for the Fe-C bench as pure iron) also run EAM tables; their coexistence melting points are +0.2 % and +7.7 % from measured (MILESTONES.md). Ni and Pb use the Zhou table (Ni -13.5 %, Pb +10 % on melting). Each metal's potential and measured melting error is listed in `src/data/mdRegistry.js` and shown on the bench page, with a labelled display mapping of bench temperature to the model's own melting point.
 
-Alloy heat values are composition-weighted from the pure metals; the enthalpy of mixing is ignored. No material has a measured cooling curve to validate against.
+Alloy heat values are composition-weighted from the pure metals; the enthalpy of mixing is ignored. No bench heating or cooling curve has been validated against a measured curve.
+
+**Fe-C extras on the bench page:** a martensite panel (carbon on one octahedral sublattice, relaxed with the Hepburn-Ackland potential: tetragonality slope 0.046-0.048 per wt% C vs the measured 0.045); a kinetics panel that applies measured transformation data for 0.85 wt% C steel (NBS Circular 495) to the simulated cooling curve; and a **quench panel**: a steel bar cooled by air, oil, water or brine through heat conduction with a surface heat-transfer coefficient per quenchant. The conduction solver is verified against the analytic cylinder solution; the oil curves are checked against a measured standard cooling-curve test (the fast oil is calibrated to it); the water and brine curves are typical shapes scaled to textbook Grossmann severities and are not checked against measurements. Borderline outcomes near the critical cooling rate are flagged as uncertain.
 
 ## Next steps, in order
 
-1. Resolve the eutectic arrest and the peritectic in `feC.js` and `furnace.js` so the melt fraction matches the lever rule.
-2. Close the Fe Cp gap with physics, not a fit: add Cp-Cv and a temperature-dependent Debye theta, then rerun the held-out test.
-3. Expose emissivity and crucible area as controls.
-4. Add the ore reduction stage.
+1. A measured heating or cooling curve for at least one bench (none is available offline here).
+2. Water and brine quench curves against measured probe data.
+3. A paraequilibrium option for the CALPHAD critical temperatures (measured Ac1/Ac3 of a Mn steel sit well above the full-equilibrium values).
+4. An austenite-capable iron potential, and atomistic models for tin, solder and bronze (MEAM engine).
+5. Grain-boundary mobility from molecular dynamics, so the grain view stops using assumed constants.
+6. Alloy elements as simulated bench inputs instead of readouts.
+
+See `MILESTONES.md` for every measured check, its source and its failures.
