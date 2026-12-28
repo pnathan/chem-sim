@@ -229,3 +229,4 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
 - Caveat: the database shares source literature with Andrews' own steels, so this is a check against measurement, not an independent held-out test of the fit.
 - Other leads from the worker (UNVERIFIED unless noted): NBS Circular 495 (eutectoid TTT nose about 1050 F, Ms about 430 F); NIST SRM 741a Sn freezing plateau 231.928 C; Roeser & Wensel 1941 (steel and iron liquidus by cooling curves); Morawiec 2020 CCT of S235JR (CC BY);
   Penn State Sn-Pb solder cooling-curve memo (eutectic 61.9 % Sn: liquidus 379 F, solidus 369 F).
+- Tin: the bench melting point (231.93 C) agrees with the NIST SRM 741a certified freezing plateau (231.928 +/- 0.00053 C, certificate read 2026-12-28); tested in tests/eutecticBench.test.mjs.

@@ -177,3 +177,9 @@ test('Fe-C on the generic bench follows the furnace model: round trip, window, p
   assert.ok(liquidFractionFromEnthalpy(m, enthalpyFromT(m, (solidusT(x) + liquidusT(x)) / 2, x), x) > 0);
   close(liquidFractionFromEnthalpy(m, enthalpyFromT(m, liquidusT(x) + 1, x), x), 1, 1e-9);
 });
+
+// Measured reference: NIST SRM 741a certificate (read 2026-12-28): tin freezing-plateau temperature (231.928 +/- 0.00053) C on ITS-90.
+test('bench tin melting point agrees with the NIST SRM 741a certified freezing plateau to 0.01 C', async () => {
+  const { pureMaterial } = await import('../src/model/eutecticBench.js');
+  assert.ok(Math.abs(pureMaterial('Sn').TmC - 231.928) < 0.01);
+});
