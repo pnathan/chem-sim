@@ -171,11 +171,12 @@ import { solidusT, liquidusT } from '../src/model/feC.js';
 test('Fe-C on the generic bench follows the furnace model: round trip, window, plateau for pure Fe', () => {
   const m = feCMaterial();
   for (const x of [0.4, 2, 4.3]) for (const T of [100, 600, 1000]) close(temperatureFromEnthalpy(m, enthalpyFromT(m, T, x), x), T, 1e-6);
-  // 0.4 wt% C: liquid fraction runs 0..1 across solidus..liquidus
-  const x = 0.4;
-  close(liquidFractionFromEnthalpy(m, enthalpyFromT(m, solidusT(x), x), x), 0, 1e-9);
-  assert.ok(liquidFractionFromEnthalpy(m, enthalpyFromT(m, (solidusT(x) + liquidusT(x)) / 2, x), x) > 0);
-  close(liquidFractionFromEnthalpy(m, enthalpyFromT(m, liquidusT(x) + 1, x), x), 1, 1e-9);
+  // 0.4 wt% C: the liquid fraction (CALPHAD table) runs 0..1 across the table's own solidus..liquidus (about 1453..1506 C), monotonically
+  const x = 0.4; let prev = -1;
+  for (let T = 1400; T <= 1560; T += 5) { const f = liquidFractionFromEnthalpy(m, enthalpyFromT(m, T, x), x); assert.ok(f >= prev - 1e-9); prev = f; }
+  close(liquidFractionFromEnthalpy(m, enthalpyFromT(m, 1400, x), x), 0, 1e-9);
+  assert.ok(liquidFractionFromEnthalpy(m, enthalpyFromT(m, 1480, x), x) > 0.2 && liquidFractionFromEnthalpy(m, enthalpyFromT(m, 1480, x), x) < 0.8);
+  close(liquidFractionFromEnthalpy(m, enthalpyFromT(m, 1560, x), x), 1, 1e-9);
 });
 
 // Measured reference: NIST SRM 741a certificate (read 2026-12-28): tin freezing-plateau temperature (231.928 +/- 0.00053) C on ITS-90.

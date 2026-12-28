@@ -12,8 +12,8 @@ test('alloyed charge: the melting window moves by the CALPHAD shifts and the ent
   const m = alloyMapping(0.4, { Mn: 1, Si: 0.5 }); assert.ok(m.active);
   assert.ok(m.shift.dTs < 0 && m.shift.dTL < 0 && m.shift.dTs < m.shift.dTL + 1e-9 + 100);
   for (const T of [25, 400, 900, 1300, 1440, 1480, 1510, 1600]) assert.ok(Math.abs(temperatureFromEnthalpy(enthalpyFromT(T, 0.4, m.shift), 0.4, m.shift) - T) < 1e-6, `T ${T}`);
-  const H = enthalpyFromT(solidusT(0.4) + m.shift.dTs, 0.4, m.shift);   // at the alloyed solidus the unalloyed enthalpy of the same temperature minus the shift
-  assert.ok(Math.abs(temperatureFromEnthalpy(H, 0.4, m.shift) - (solidusT(0.4) + m.shift.dTs)) < 1e-6);
+  // the alloyed liquid fraction curve is the unalloyed one shifted: at the alloyed CALPHAD solidus + 20 K the enthalpy equals the unalloyed enthalpy at the mapped temperature
+  const Tr = 1480, Hh = enthalpyFromT(Tr, 0.4, m.shift); assert.ok(Math.abs(Hh - enthalpyFromT(m.shift.toTable(Tr), 0.4)) < 1e-9);
 });
 test('diagram map is monotone, equals identity below 25 C, and sends the alloyed solidus and liquidus to the diagram ones; the phase panel then shows the same melt fraction', () => {
   const x = 0.4, m = alloyMapping(x, { Mn: 1.5, Cr: 0.5 }); assert.ok(m.active);

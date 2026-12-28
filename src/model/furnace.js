@@ -24,6 +24,7 @@ import { IRON } from '../data/elements.js';
 // Solid enthalpy from the physics Cp model (ts/typed/feCp.ts, built to dist/).
 import { solidEnthalpyKJkg, solidTemperatureC } from '../../dist/typed/enthalpy.js';
 import { solidusT, liquidusT } from './feC.js';
+import { tableEnthalpy, tableTemperature, tableLiquidFraction } from './feCTable.js';
 
 const SIGMA = 5.670374419e-8; // W m^-2 K^-4
 
@@ -51,16 +52,15 @@ function breakpoints(x, shift = null) {
   return { Ts, TL, H1, H2: H1 + IRON.latentFusion_kJkg };
 }
 
-// Specific enthalpy (kJ/kg, zero at 25 C) at temperature TC for composition x.
-export function enthalpyFromT(TC, x, shift = null) {
+// PHYSICS-MODEL version (Debye + electronic + magnetic heat capacity, constant heat of fusion, linearised Fe-C boundaries): kept for comparison; it is 3-4 % below JANAF for iron and is no longer the default.
+export function enthalpyFromTPhysics(TC, x, shift = null) {
   const w = breakpoints(x, shift);
   if (TC <= w.Ts) return hSolid(TC);
   if (TC < w.TL) return w.H1 + IRON.latentFusion_kJkg * (TC - w.Ts) / (w.TL - w.Ts);
   return w.H2 + IRON.cpLiquid_kJkgK * (TC - w.TL);
 }
 
-// Temperature (C) for specific enthalpy H (kJ/kg) and composition x.
-export function temperatureFromEnthalpy(H, x, shift = null) {
+export function temperatureFromEnthalpyPhysics(H, x, shift = null) {
   const w = breakpoints(x, shift);
   if (H <= w.H1) return tSolidFromH(H);
   if (H < w.H2) {
@@ -69,6 +69,14 @@ export function temperatureFromEnthalpy(H, x, shift = null) {
   }
   return w.TL + (H - w.H2) / IRON.cpLiquid_kJkgK;
 }
+
+// DEFAULT: equilibrium enthalpy from the CALPHAD table (src/model/feCTable.js; open steel database, validated against JANAF for iron: within 1 % from 300 to 900 K, heat of fusion 247 kJ/kg).
+// `shift` (alloy elements, src/model/alloyDiagram.js) may carry toTable / fromTable maps from the real temperature to the table's (unalloyed) temperature axis.
+export function enthalpyFromT(TC, x, shift = null) { return tableEnthalpy(shift && shift.toTable ? shift.toTable(TC) : TC, x); }
+// Temperature (C) for specific enthalpy H (kJ/kg) and composition x.
+export function temperatureFromEnthalpy(H, x, shift = null) { const Td = tableTemperature(H, x); return shift && shift.fromTable ? shift.fromTable(Td) : Td; }
+// Liquid mass fraction from enthalpy (CALPHAD phase fraction at the same equilibrium state).
+export function liquidFractionFromEnthalpyFe(H, x, shift = null) { return tableLiquidFraction(tableTemperature(H, x), x); }
 
 // Net power into the charge, W, given electrode power in kW.
 export function netPowerW(state, P_kW, p = DEFAULTS) {

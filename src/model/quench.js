@@ -2,8 +2,8 @@
 //   rho c dT/dt = (1/r) d/dr ( r k dT/dr ),   -k dT/dr = h(T_s) (T_s - T_medium) at the surface, symmetry at the axis. Enthalpy form (c from the Fe-C heat-capacity model of furnace.js).
 // STATUS of the inputs: conduction is standard; the surface coefficients are TYPICAL boiling-curve shapes recalled from the quenching literature (order-of-magnitude, vapour-film / nucleate-boiling / convection regimes), NOT
 // a measurement of a particular bath (the water and brine curves were scaled so that their Grossmann severity matches the textbook values, which are recalled, not re-verified); real values depend on agitation, surface condition, bar size and bath temperature. Still air is computed: radiation (emissivity 0.8 oxidised steel) + 10 W/m2K natural convection.
-// k(T) for a 0.8 wt% C steel is a recalled typical curve. The heat of the austenite decomposition (about 80 kJ/kg) is NOT included. The Grossmann severity of each quenchant (H = h_eff / 2k) is compared with textbook values in tests.
-import { enthalpyFromT as feH, temperatureFromEnthalpy as feT } from './furnace.js';
+// k(T) for a 0.8 wt% C steel is a recalled typical curve. The heat of the austenite decomposition (about 80 kJ/kg) is NOT added back after transformation. The Grossmann severity of each quenchant (H = h_eff / 2k) is compared with textbook values in tests.
+import { gammaEnthalpy, gammaTemperature } from './feCTable.js';
 
 const SIGMA = 5.670374419e-8;
 const lerp = (tab, T) => { if (T <= tab[0][0]) return tab[0][1]; for (let i = 0; i < tab.length - 1; i++) if (T <= tab[i + 1][0]) return tab[i][1] + ((tab[i + 1][1] - tab[i][1]) * (T - tab[i][0])) / (tab[i + 1][0] - tab[i][0]); return tab[tab.length - 1][1]; };
@@ -25,7 +25,9 @@ for (const q of Object.values(QUENCHANTS)) if (q.tab) q.h = (Ts) => lerp(q.tab, 
 const K_TAB = [[20, 46], [200, 43], [400, 38], [600, 32], [800, 27], [1000, 27], [1200, 29]];
 export const steelK = (T) => lerp(K_TAB, T);
 export const STEEL_RHO = 7800;
-const DEFAULT_PROPS = (x) => ({ k: steelK, rho: STEEL_RHO, H: (T) => feH(T, x), T: (H) => feT(H, x) });
+// Enthalpy of RETAINED austenite from the CALPHAD table (no transformation heat: in a quench austenite is undercooled and transforms later, so the equilibrium A1 arrest must not appear). The heat released by the later
+// transformation (about 80 kJ/kg for pearlite) is not added back.
+const DEFAULT_PROPS = (x) => ({ k: steelK, rho: STEEL_RHO, H: (T) => gammaEnthalpy(T, x), T: (H) => gammaTemperature(H, x) });
 
 // Simulate; returns arrays sampled every `sampleS` seconds.
 export function simulateQuench({ radius_m = 0.0125, quenchant = 'water', T0C = 850, x = 0.8, dtS = 0.004, tEndS = 120, nodes = 30, sampleS = 0.25, props = null, hOverride = null, TmediumC = null } = {}) {

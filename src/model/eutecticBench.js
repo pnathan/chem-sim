@@ -15,7 +15,7 @@ import { SOLDER_TABLES } from '../data/solderTables.js';
 const SOLID_TABLES = { ...JANAF_SOLID, ...SGTE_SOLID };
 import { CUZN } from '../data/cuZnLiquidus.js';
 import { CUSN } from '../data/cuSnLiquidus.js';
-import { enthalpyFromT as feEnthalpy, temperatureFromEnthalpy as feTemperature } from './furnace.js';
+import { enthalpyFromT as feEnthalpy, temperatureFromEnthalpy as feTemperature, liquidFractionFromEnthalpyFe as feLiquidFraction } from './furnace.js';
 import { solidusT, liquidusT } from './feC.js';
 import { IRON } from '../data/elements.js';
 
@@ -256,9 +256,8 @@ export const DEFAULTS_SNPB = { chargeMass_kg: 0.5, area_m2: 0.01, emissivity: 0.
 // fraction; the enthalpy does (linear in H across the latent heat, as in enthalpyFromT).
 export function liquidFractionFromEnthalpy(mat, H, x) {
   if (mat.kind === 'feC') {
-    // Same window logic as furnace.js: linear in enthalpy across the latent heat, starting at the solidus.
-    const H1 = feEnthalpy(solidusT(x) + (mat.shift ? mat.shift.dTs : 0), x, mat.shift), L = IRON.latentFusion_kJkg;
-    return H <= H1 ? 0 : H >= H1 + L ? 1 : (H - H1) / L;
+    // From the CALPHAD table: the liquid phase fraction at the equilibrium state that has this enthalpy.
+    return feLiquidFraction(H, x, mat.shift);
   }
   const { Ts, TL } = breakpoints(mat, x);
   const H1 = hSolid(mat, Ts, x), L = latent(mat, x);

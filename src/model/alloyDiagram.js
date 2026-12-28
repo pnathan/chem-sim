@@ -25,5 +25,10 @@ export function alloyMapping(x, alloy) {
     for (let i = 0; i < anchors.length - 1; i++) if (T <= anchors[i + 1][0]) return anchors[i][1] + ((anchors[i + 1][1] - anchors[i][1]) * (T - anchors[i][0])) / (anchors[i + 1][0] - anchors[i][0]);
     return last[1] + (T - last[0]);
   };
-  return { active: true, shift: { dTs: d.solidus, dTL: d.liquidus }, toDiagram, shifts: d, note: `Alloy shifts applied (CALPHAD): Ae1 ${d.a1 >= 0 ? '+' : ''}${d.a1.toFixed(0)}, Ae3/Acm ${d.aEnd >= 0 ? '+' : ''}${d.aEnd.toFixed(0)}, solidus ${d.solidus >= 0 ? '+' : ''}${d.solidus.toFixed(0)}, liquidus ${d.liquidus >= 0 ? '+' : ''}${d.liquidus.toFixed(0)} K.` };
+  // Map for the CALPHAD enthalpy table (furnace.js): anchors are the CALPHAD base critical temperatures (Fe-C alone) and the same plus the alloy shifts.
+  const tpairs = [[25, 25], [base.a1 + d.a1, base.a1], [base.aEnd + d.aEnd, base.aEnd], [base.solidus + d.solidus, base.solidus], [base.liquidus + d.liquidus, base.liquidus]];
+  const tanch = [tpairs[0]]; for (const p of tpairs.slice(1)) if (p[1] - tanch[tanch.length - 1][1] > 0.5 && p[0] > tanch[tanch.length - 1][0]) tanch.push(p);
+  const pw = (pts, idx) => (T) => { const k = idx, o = 1 - idx; if (T <= pts[0][k]) return T - pts[0][k] + pts[0][o]; for (let i = 0; i < pts.length - 1; i++) if (T <= pts[i + 1][k]) return pts[i][o] + ((pts[i + 1][o] - pts[i][o]) * (T - pts[i][k])) / (pts[i + 1][k] - pts[i][k]); const l = pts[pts.length - 1]; return l[o] + (T - l[k]); };
+  const toTable = pw(tanch, 0), fromTable = pw(tanch, 1);
+  return { active: true, shift: { dTs: d.solidus, dTL: d.liquidus, toTable, fromTable }, toDiagram, shifts: d, note: `Alloy shifts applied (CALPHAD): Ae1 ${d.a1 >= 0 ? '+' : ''}${d.a1.toFixed(0)}, Ae3/Acm ${d.aEnd >= 0 ? '+' : ''}${d.aEnd.toFixed(0)}, solidus ${d.solidus >= 0 ? '+' : ''}${d.solidus.toFixed(0)}, liquidus ${d.liquidus >= 0 ? '+' : ''}${d.liquidus.toFixed(0)} K.` };
 }

@@ -88,11 +88,18 @@ test('enthalpy round-trip across composition and temperature', () => {
   }
 });
 
-test('pure iron latent plateau sits at 1538 C and spans latentFusion', () => {
-  const H1 = enthalpyFromT(1538, 0);
-  close(temperatureFromEnthalpy(H1 + 100, 0), 1538, 1e-9);
-  close(temperatureFromEnthalpy(H1 + 247, 0), 1538, 1e-9);
-  assert.ok(temperatureFromEnthalpy(H1 + 260, 0) > 1538);
+// The furnace enthalpy now comes from the CALPHAD table (10 C grid), so melting of pure iron is a step inside one grid cell, not an exact plateau (the old physics model with the linear plateau is
+// kept as enthalpyFromTPhysics for comparison). The step must carry the measured heat of fusion (13.8 kJ/mol = 247 kJ/kg, JANAF) and sit at the melting point.
+import { enthalpyFromTPhysics, temperatureFromEnthalpyPhysics } from '../src/model/furnace.js';
+test('pure iron melting in the CALPHAD enthalpy: a step of about 247 kJ/kg (JANAF 13.8 kJ/mol) within a few kelvin of 1538 C', () => {
+  const Ha = enthalpyFromT(1530, 0), Hb = enthalpyFromT(1550, 0), sensible = 20 * 0.8;
+  assert.ok(Math.abs(Hb - Ha - sensible - 247) < 12, `step ${Hb - Ha - sensible}`);
+  for (const dH of [60, 120, 200]) { const T = temperatureFromEnthalpy(Ha + dH, 0); assert.ok(T > 1531 && T < 1547, `T ${T}`); }
+});
+test('the old physics-model plateau is still available for comparison', () => {
+  const H1 = enthalpyFromTPhysics(1538, 0);
+  close(temperatureFromEnthalpyPhysics(H1 + 100, 0), 1538, 1e-9); close(temperatureFromEnthalpyPhysics(H1 + 247, 0), 1538, 1e-9);
+  assert.ok(temperatureFromEnthalpyPhysics(H1 + 260, 0) > 1538);
 });
 
 test('energy conservation with no radiation: dH = eta P t / m', () => {

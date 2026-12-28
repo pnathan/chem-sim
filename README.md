@@ -136,3 +136,8 @@ Alloy heat values are composition-weighted from the pure metals; the enthalpy of
 6. Alloy elements beyond Mn, Cr, Ni, Si, Mo (and their effect on kinetics, heat capacity and the bench page) as simulated inputs; the furnace page now applies the five CALPHAD-covered elements to the melting window.
 
 See `MILESTONES.md` for every measured check, its source and its failures.
+
+## Update 2026-12-28: thermodynamics from CALPHAD, heating and cooling curves
+- Fe-C heating curves (furnace and bench) now use the equilibrium enthalpy from the open MatCalc steel database (pycalphad), checked against NIST-JANAF iron: within 1 % from 300 to 900 K, Curie peak -0.4 %, heat of fusion 247 kJ/kg. The earlier physics-model functions remain as `enthalpyFromTPhysics` for comparison.
+- Quench: austenite is undercooled, so the solver uses the enthalpy of retained austenite (no pearlite arrest). Open issue: the model hardens eutectoid steel in water up to about 25 mm (textbook about 13 mm); the three measured TTT anchors under-resolve the nose.
+- Bench: Mn/Cr/Ni/Si/Mo sliders on the Fe-C material; lead-free solders (Sn-Ag, Sn-Cu, Sn-Bi, Sn-Sb) and pure Sn, Ag, Bi, Sb from the NIST solder database.
