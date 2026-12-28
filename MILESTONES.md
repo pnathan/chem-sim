@@ -230,3 +230,9 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
 - Other leads from the worker (UNVERIFIED unless noted): NBS Circular 495 (eutectoid TTT nose about 1050 F, Ms about 430 F); NIST SRM 741a Sn freezing plateau 231.928 C; Roeser & Wensel 1941 (steel and iron liquidus by cooling curves); Morawiec 2020 CCT of S235JR (CC BY);
   Penn State Sn-Pb solder cooling-curve memo (eutectic 61.9 % Sn: liquidus 379 F, solidus 369 F).
 - Tin: the bench melting point (231.93 C) agrees with the NIST SRM 741a certified freezing plateau (231.928 +/- 0.00053 C, certificate read 2026-12-28); tested in tests/eutecticBench.test.mjs.
+
+### Measured check of the Fe-C liquidus (cooling-curve arrests), 2026-12-28
+- Roeser & Wensel, J. Res. NBS 26 (1941) 273 (public domain; found by a Mistral worker, downloaded and read by me): Table 6, 11 cast irons with measured initial-freezing temperatures; Table 5, depression per wt% for each element.
+  Corrected to equivalent Fe-C with the paper's own coefficients, the bench liquidus differs by -41 to +42 C (mean |difference| 26.5 C, about 2-3 % of the temperature in C). The largest deviations are samples XIV and XIII, which the authors themselves
+  flag as anomalous (measured freezing points lower than their computed values). High-purity iron: measured 1539 +/- 1 C; bench 1538.
+- tests/feCliquidus.test.mjs; the pass band was set after seeing the numbers (stated in the file).
