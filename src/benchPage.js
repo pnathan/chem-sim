@@ -232,7 +232,7 @@ function frame(now) {
   micro.update({ simSeconds: sim, TK: T + 273.15, TrefK: solidusC + 273.15, liquid: liq > 0.02, QgbEV: gb.Q_eV });
   micro.draw();
   const ms = micro.stats();
-  $('microNote').textContent = `Potts model, 2D: ${ms.grains} grains, mean area ${ms.meanArea.toFixed(1)} sites, ${ms.mcs} Monte Carlo steps since solidification. Grains coarsen at a thermally activated rate with Q = ${gb.source}; the rate prefactor is assumed, so the time scale is not calibrated. Slower cooling gives coarser grains. Size scale is not in micrometres.`;
+  $('microNote').textContent = `Potts model, 2D: ${ms.grains} grains, mean area ${ms.meanArea.toFixed(1)} sites (1 site = 10 um), ${ms.mcs} Monte Carlo steps since solidification. Grain growth rate: boundary mobility of an ideal pure Cu sigma-5 boundary computed from atoms (2e-7 m4/J/s at 1000 K) times the drag slider (impurities and solutes slow real boundaries by orders of magnitude; the default 3e-6 is an assumption), thermally activated with Q = ${gb.source}. Other metals reuse the copper value. Slower cooling gives coarser grains.`;
   requestAnimationFrame(frame);
 }
 
@@ -279,6 +279,7 @@ $('qGo').addEventListener('click', () => {
   $('qNote').textContent = quenchSummary(result, key, dia, T0, xx);
 });
 
+$('drag').addEventListener('input', () => { const d = 10 ** Number($('drag').value); micro.setDrag(d); $('dragOut').textContent = d.toExponential(0); });
 sel.addEventListener('change', load);
 $('x').addEventListener('input', () => { $('xOut').textContent = `${Number($('x').value).toFixed(1)} ${cur.unit}`; });
 $('p').addEventListener('input', () => { $('pOut').textContent = `${Number($('p').value).toFixed(2)} kW`; });
