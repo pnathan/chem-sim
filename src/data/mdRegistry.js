@@ -16,11 +16,15 @@ export const MD_REGISTRY = {
   Ta: { source: 'zhou', label: 'Zhou et al. 2004 EAM (NIST)', TmModel: [3125, 3455], TmReal: 3290 },
 };
 export const MD_NOT_OFFERED = {
-  Pt: 'Zhou potential melts below its lowest tested temperature (< 1735 K vs 2041 K): no bracket',
-  Mo: 'Zhou potential still crystalline at 3330 K (measured 2896 K): no upper bracket',
-  W: 'Zhou potential still crystalline at 4250 K (measured 3695 K): no upper bracket',
+  Pt: 'Zhou potential melts about 25 % low (LAMMPS coexistence: solid at 0.70 x, liquid at 0.82 x the measured 2041 K)',
+  Mo: 'Zhou potential melts 30-50 % HIGH (LAMMPS: crystal holds to 1.30 x, liquid at 1.50 x the measured 2896 K)',
+  W: 'Zhou potential melts 30-50 % HIGH (LAMMPS: crystal holds to 1.30 x, liquid at 1.50 x the measured 3695 K)',
+  Mg: 'hcp: the engine builds fcc and bcc only; the Zhou potential melts about 27 % low (LAMMPS: solid to 640 K, liquid at 700 K vs 923 K)',
+  Ti: 'hcp: engine builds fcc and bcc only; Zhou potential melts about 16 % low (LAMMPS: solid at 0.78 x, liquid at 0.90 x of 1941 K)',
+  Co: 'hcp: engine builds fcc and bcc only; Zhou potential melts about 4 % low (LAMMPS: solid at 0.90 x, liquid at 1.02 x of 1768 K): the only hcp model inside +/-10 %',
+  Zr: 'hcp: engine builds fcc and bcc only; Zhou potential melts about 16 % low (LAMMPS: solid at 0.78 x, liquid at 0.90 x of 2128 K)',
   Zn: 'no tested potential (Zn is hcp; the engine builds fcc and bcc only)',
-  Sn: 'MEAM potentials only; engine not built',
+  Sn: 'MEAM potentials only (LAMMPS tests in MILESTONES.md); the JS engine has no MEAM',
 };
 for (const [sym, e] of Object.entries(MD_REGISTRY)) {
   if (e.qualitative) { e.TmMid = 0; e.errPct = 0; e.ratio = 1; e.flag = false; continue; }   // no melting bracket: shown at the bench temperature, lattice only

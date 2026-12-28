@@ -459,3 +459,15 @@ Reference values for Cp and the heat of fusion are the NIST-JANAF numbers parsed
 - tests/benchVerification.test.mjs (32 tests, all 29 bench materials): with losses off the enthalpy gain equals the delivered energy to 1e-6 kJ/kg (closure); the liquid fraction is monotone; temperature after 150 s is independent of the time step (1 s vs 0.05 s, to 1e-6 K); pure metals show an arrest at their melting point lasting latent heat x mass / power to within 3 % (iron excluded: its melting is spread over a few kelvin in the CALPHAD table); eutectic alloys (Sn-Pb, Al-Si, Sn-Ag, Sn-Cu) hold the temperature within 3 K while melting from 5 to 95 %.
   THIS IS VERIFICATION, NOT VALIDATION: it shows the bench integrates energy correctly given its material data; the material data are checked separately (JANAF/SGTE enthalpies, SRM 741a tin plateau, CALPHAD eutectics). A time-dependent measured cooling or heating curve of a real charge, with its losses, has not been found.
   (A first version of the step-independence test failed by 0.2 K because accumulating a float time added an extra 0.05 s step: a bug of the test, not of the model; fixed by a fixed step count.)
+
+### Melting of the metals the molecule view does not offer (LAMMPS, Zhou 2004 EAM; scripts/lammps/zhou_coexistence_crystalfraction.py), 2026-12-28
+- 960-1000 atom solid-liquid slabs, 60 ps, solid fraction from common-neighbour analysis (crystalline/detect: the crystalline fraction found in the coexistence run at 40-60 ps divided by that of the pure solid at the same T; about 1 means the solid holds, about 0 means it melted). Coarse brackets (four temperatures each); the bracket midpoints:
+  Mg (hcp): solid to 640 K, liquid at 700 K: Tm about 670 K vs 923 (-27 %).
+  Ti (hcp): solid at 0.78 x, liquid at 0.90 x of 1941 K: Tm about 0.84 x (-16 %, range -22 to -10).
+  Co (hcp): solid at 0.90 x, liquid at 1.02 x of 1768 K: Tm about 0.96 x (-4 %, range -10 to +2): the only one inside +/-10 %.
+  Zr (hcp): solid at 0.78 x, liquid at 0.90 x of 2128 K: about 0.84 x (-16 %).
+  Pt (fcc): partly molten at 0.70 x, liquid at 0.82 x of 2041 K: about 0.74 x (-26 %, range -30 to -18).
+  Mo (bcc): crystal holds to 1.30 x, liquid at 1.50 x of 2896 K: about 1.4 x (+40 %, range +30 to +50).
+  W (bcc): solid to 1.30 x (0.86), liquid at 1.50 x of 3695 K: about 1.4 x (+40 %, range +30 to +50).
+- Conclusion: the Zhou potentials are not suitable for the melting of any of these except Co. These metals (Mg, Ti, Zr, Pt, Mo, W, Zn) therefore remain without a molecule-level model inside +/-10 %; the registry's not-offered list now records why. Void first attempts (discarded): Mg with an energy-based liquid fraction (references unreliable for hcp), Mo and W with a wrong bcc analysis cutoff.
+- This only checks melting; the hcp lattice constants (Mg a 3.20, c/a 1.628 at 10 K vs 3.21 and 1.624) are fine. The JS engine cannot show hcp lattices.
