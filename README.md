@@ -102,9 +102,10 @@ checks); melting points, vacancy migration, carbon-in-iron tetragonality and sim
 | Fe (bcc) | Mendelev et al. 2003 #5 | melting 1900-2000 K vs 1811 K (+7.7 %) |
 | Fe-C | Hepburn & Ackland 2008 | martensite c/a slope 0.046-0.048 per wt% C vs 0.045; carbon migration barrier 0.68 vs 0.85 eV (fails) |
 | Cu-Zn | Clement & Auger 2022 | alpha-brass lattice constant within 1 % (consistency only) |
-| Ag, Au, Ni, Pd, Pt, Pb, Mo, Ta, W | Zhou et al. 2004 | static properties within 10 % (consistency); melting under test |
+| Ni, Ag, Au, Pd, Pb, Ta, Pt, Mo, W | Zhou et al. 2004 | static properties within 10 % (consistency); melting: Ta 0 %, Pd/Ag -10 %, Pb +10 %, Ni -13.5 %, Au -17 %, Pt below -15 %, Mo and W above +15 % |
+| Ni | Mishin et al. 1999 | static properties excellent; melting +24 % (fails) |
 
-Known failures are kept visible: the Zhou aluminium melts at about 600 K (measured 933 K); the Morse pair potentials (still used for Ni) fail vacancy and melting checks;
+Known failures are kept visible: the Zhou aluminium melts at about 600 K (measured 933 K); the Morse pair potentials (no longer used by the bench) fail vacancy and melting checks;
 the Fe potentials contain no austenite or magnetism; tin, lead-tin and bronze need a different (MEAM) engine that is not built.
 
 ## Metal bench coverage (`bench.html`)
@@ -119,7 +120,7 @@ the Fe potentials contain no austenite or magnetism; tin, lead-tin and bronze ne
 | Cu-Sn (0-14.3 wt% Sn) | Liquidus/solidus digitised from the NIST calculated diagram | Calculated diagram, +/-3 C pixel accuracy |
 | Fe-C | `index.html` furnace (physics heat capacity, known 2-5 % low) | See known failures above |
 
-Cu has a live molecular dynamics view (256-atom slab) running the Mishin et al. (2001) EAM potential from the NIST table; its melting point by coexistence is 1275-1400 K vs 1358 K measured, so no temperature mapping is applied. Al (Mendelev 2008) and Fe (Mendelev 2003 #5, shown for the Fe-C bench as pure iron) also run EAM tables; their coexistence melting points are +0.2 % and +7.7 % from measured (MILESTONES.md). Ni still uses a Morse pair potential (derived from recalled inputs, mapped to the bench with a labelled visual ratio).
+Cu has a live molecular dynamics view (256-atom slab) running the Mishin et al. (2001) EAM potential from the NIST table; its melting point by coexistence is 1275-1400 K vs 1358 K measured, so no temperature mapping is applied. Al (Mendelev 2008) and Fe (Mendelev 2003 #5, shown for the Fe-C bench as pure iron) also run EAM tables; their coexistence melting points are +0.2 % and +7.7 % from measured (MILESTONES.md). Ni and Pb use the Zhou table (Ni -13.5 %, Pb +10 % on melting). Each metal's potential and measured melting error is listed in `src/data/mdRegistry.js` and shown on the bench page, with a labelled display mapping of bench temperature to the model's own melting point.
 
 Alloy heat values are composition-weighted from the pure metals; the enthalpy of mixing is ignored. No material has a measured cooling curve to validate against.
 

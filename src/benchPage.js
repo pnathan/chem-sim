@@ -9,7 +9,7 @@ import { createAtomsView } from './render/atomsView.js';
 import { createBench } from './render/bench.js';
 import { createMdView } from './render/mdView.js';
 import { createMartensiteView, MARTENSITE_MAX_WT } from './render/martensiteView.js';
-import { MD_METALS, SLAB_MELT_RATIO, morsePotential } from './data/morsePotentials.js';
+import { MD_REGISTRY, MD_SYMBOLS, MD_NOT_OFFERED } from './data/mdRegistry.js';
 import { createPottsView } from './render/pottsView.js';
 import { latticeAt } from './model/materialState.js';
 import { solidusT, liquidusT } from './model/feC.js';
@@ -33,10 +33,7 @@ let cur, x, state; const hist = []; const canvas = $('curve');
 const atoms = createAtomsView($('atoms'));
 const micro = createPottsView($('micro'));
 const bench3d = createBench($('macro'));
-// Live MD is available for Cu only (Morse pair potential, verified parameters). Bench temperature is mapped to the MD thermostat with a
-// visual calibration: the 256-atom free-surface slab starts to diffuse near 1400 K and runs away by 1600 K in this model, so the MD target
-// is 1.18 x the bench temperature (1600 / 1358) to make it melt where the bench does. The model's bulk melting point (coexistence) is
-// about 2275 K (+/-125), 67 % above the real 1358 K; the slab number is a visual calibration, not a prediction.
+// Live molecular dynamics per metal: potentials and measured melting errors are in src/data/mdRegistry.js.
 let mdView = null, martView = null;
 requestAnimationFrame(() => bench3d.resize());  // the container is laid out after module load
 
@@ -177,16 +174,18 @@ function frame(now) {
     if (mi) $('martNote').textContent = `${mi.nC} carbon atoms in 128 Fe (${mi.wtPct.toFixed(2)} wt%, ${mi.atPct.toFixed(1)} at%), all on one octahedral sublattice, atoms and cell relaxed with the Hepburn-Ackland Fe-C potential: c/a = ${mi.ca.toFixed(4)} (Kurdjumov-Kaminsky: ${mi.kurdjumov.toFixed(4)}). Single arrangement (scatter about 0.003). Carbon above ${MARTENSITE_MAX_WT} wt% is not represented here; austenite is not in this model. Iron grey, carbon amber. Change the composition, then press Reset charge.`;
   }
   const mdSym = sel.value === 'Fe-C' ? 'Fe' : sel.value;   // Fe-C bench: the iron matrix is simulated; carbon is not in this atomic model yet
-  const isMd = MD_METALS.includes(mdSym);
+  const isMd = MD_SYMBOLS.includes(mdSym);
   $('mdwrap').style.display = isMd ? 'block' : 'none';
   if (isMd) {
-    const ratio = SLAB_MELT_RATIO[mdSym];
+    const reg = MD_REGISTRY[mdSym], ratio = reg.ratio;
     if (!mdView) mdView = createMdView($('md'), { symbol: mdSym, ratio });
     else if (mdView.symbol !== mdSym) mdView.load(mdSym, ratio);
     mdView.setBenchTemperatureK(T + 273.15);
     mdView.update(); mdView.render();
     const st = mdView.state();
-    $('mdNote').textContent = `MD thermostat ${st.Ttarget.toFixed(0)} K (bench ${(T + 273.15).toFixed(0)} K x ${ratio.toFixed(2)}); measured ${st.T.toFixed(0)} K. Slab ${st.liquid ? 'liquid (atoms have diffused)' : 'solid'}; mean-squared displacement ${st.msd.toFixed(1)} A^2. Colour: blue near its lattice site, orange far from it.${sel.value === 'Fe-C' ? ' Pure iron (bcc, non-magnetic EAM): carbon, the ferrite-austenite change and the Fe-C liquidus are not in this model yet.' : ''}`;
+    const info = `${reg.label}. Model melting point ${reg.TmModel[0]}-${reg.TmModel[1]} K vs ${reg.TmReal.toFixed(0)} K measured (${reg.errPct >= 0 ? '+' : ''}${reg.errPct.toFixed(0)} %${reg.flag ? ', OUTSIDE the +/-10 % target' : ''}).`;
+    $('mdNote').textContent = st.loading ? `Loading the interatomic-potential table (3 MB, first use)... ${info}`
+      : `${info} The bench temperature is mapped to the thermostat by x ${ratio.toFixed(2)} so the slab melts where the bench melts (display mapping, not a prediction): thermostat ${st.Ttarget.toFixed(0)} K (bench ${(T + 273.15).toFixed(0)} K), measured ${st.T.toFixed(0)} K. Slab ${st.liquid ? 'liquid (atoms have diffused)' : 'solid'}; mean-squared displacement ${st.msd.toFixed(1)} A^2. Blue: near its lattice site; orange: far from it.${sel.value === 'Fe-C' ? ' Pure iron (bcc, non-magnetic EAM): carbon, the ferrite-austenite change and the Fe-C liquidus are not in this model.' : ''}`;
   }
   bench3d.update({ TC: T, meltFrac: liq, power_kW: P / Math.max(0.1, Number($('p').max)) * 8 });
   bench3d.render();
