@@ -78,7 +78,7 @@ function renderReadout({ TC, eq, liquid, pnet }) {
   const ae3 = ae3Andrews({ C: x, Mn: Number($('mn').value), Cr: Number($('cr').value), Ni: Number($('ni').value), Mo: Number($('mo').value), Si: Number($('si').value), V: Number($('v').value), Cu: Number($('cu').value) });
   el.ae3.textContent = `${ae3.value.toFixed(0)} °C${ae3.extrapolated ? ' (C above 0.6: extrapolated)' : ''}`;
   const ms = msAndrews({ C: x, Mn: Number($('mn').value), Cr: Number($('cr').value), Ni: Number($('ni').value), Mo: Number($('mo').value) });
-  el.ms.textContent = `${ms.value.toFixed(0)} °C ± ${ms.sigma.toFixed(0)}${ms.extrapolated ? ' (outside fitted range: ' + ms.outside.join(', ') + ')' : ''}`;
+  el.ms.textContent = `${ms.value.toFixed(0)} °C ± ${ms.sigma.toFixed(0)} (RMS error vs 1,543 measured steels at this carbon)${ms.unreliable ? ' - unreliable below 0.1 wt% C' : ''}${ms.extrapolated ? ' (outside fitted range: ' + ms.outside.join(', ') + ')' : ''}`;
 
   el.bar.innerHTML = '';
   el.phases.innerHTML = '';

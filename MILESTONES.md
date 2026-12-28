@@ -220,3 +220,12 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
 - Mistral Vibe (headless, `vibe -p`) was installed in a scratch virtualenv and used for independent second opinions at the user's suggestion (key supplied through the environment's credential store). Used so far: a read-only code review of eamMD.js, interstitial.js, grainBoundary.js and vacancy.js
   (no bugs in force/virial signs, bicrystal construction, unit conversion or FIRE; it raised the missing box-size check, now added as `EamMD.assertBox`), and an independent recollection of the LAMMPS eam/fs density-table convention,
   which agrees with the one implemented (`type2rhor[jtype][itype]`). Both are recollections by a model, not verifications against the source.
+
+### First measured-data validation of an alloy-element property: Ms vs 1,543 measured steels (2026-12-28)
+- Source: Wentzien et al. (2024), steel research int. 95, 2400210; public database `MsDatabase_2022_complete.csv` (GitHub EAH-Materials/MartensiteStart_DeepLearning, repository licence not retrievable here; not redistributed). Found by a Mistral worker, downloaded and checked by me.
+  Units: Kelvin (`.15` decimals, range 153-788 K, and the dataset's own app converts K to C); the README does not state units.
+- Andrews (1965) Ms vs measured, rows inside the formula's composition limits (n = 1143): bias -5.8 C, MAE 20.1 C, RMSE 45.0 C. By carbon: 0.3-0.6 wt% n = 605 MAE 13.1 RMSE 18.7 C; 0.1-0.3 n = 444 MAE 21.4 RMSE 31.9 C;
+  below 0.1 n = 77 MAE 67.4 RMSE 145.4 C (unreliable). The page now shows the RMS error for the entered carbon content. Reproduce with `node scripts/msBenchmark.mjs`.
+- Caveat: the database shares source literature with Andrews' own steels, so this is a check against measurement, not an independent held-out test of the fit.
+- Other leads from the worker (UNVERIFIED unless noted): NBS Circular 495 (eutectoid TTT nose about 1050 F, Ms about 430 F); NIST SRM 741a Sn freezing plateau 231.928 C; Roeser & Wensel 1941 (steel and iron liquidus by cooling curves); Morawiec 2020 CCT of S235JR (CC BY);
+  Penn State Sn-Pb solder cooling-curve memo (eutectic 61.9 % Sn: liquidus 379 F, solidus 369 F).

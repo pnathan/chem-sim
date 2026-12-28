@@ -8,11 +8,23 @@
 export const MS_LIMITS = { C: 0.6, Mn: 4.9, Cr: 5, Ni: 5, Mo: 5.4 };
 export const MS_SIGMA_C = 13.4;
 
+// MEASURED benchmark (2026-12-28): this formula against the public Wentzien et al. (2024) martensite-start database (1,543 experimental records, Ms in K, converted to C here;
+// repository EAH-Materials/MartensiteStart_DeepLearning, data/MsDatabase_2022_complete.csv; not redistributed here). Residual = measured - formula, rows inside MS_LIMITS only.
+// The database overlaps in source literature with Andrews' own data, so it is not an independent test of the fit, but it is a measured-data check of the composition dependence.
+//   C 0.3-0.6 wt%: n = 605, bias -0.5 C, MAE 13.1 C, RMSE 18.7 C; C 0.1-0.3: n = 444, bias -6.5, MAE 21.4, RMSE 31.9; C < 0.1: n = 77, bias -48.4, MAE 67.4, RMSE 145.4 (formula unreliable);
+//   all rows inside the limits: n = 1143, bias -5.8, MAE 20.1, RMSE 45.0 C. (Rows outside the limits, n = 400: RMSE much larger; flagged as extrapolated.)
+export const MS_BENCHMARK = [
+  { Cmin: 0.3, Cmax: Infinity, n: 605, bias: -0.5, mae: 13.1, rmse: 18.7 },
+  { Cmin: 0.1, Cmax: 0.3, n: 444, bias: -6.5, mae: 21.4, rmse: 31.9 },
+  { Cmin: 0, Cmax: 0.1, n: 77, bias: -48.4, mae: 67.4, rmse: 145.4 },
+];
+export function msSigmaForCarbon(C) { return (MS_BENCHMARK.find((b) => C >= b.Cmin && C < b.Cmax) || MS_BENCHMARK[0]).rmse; }
+
 export function msAndrews({ C = 0, Mn = 0, Ni = 0, Cr = 0, Mo = 0 }) {
   const value = 539 - 423 * C - 30.4 * Mn - 17.7 * Ni - 12.1 * Cr - 7.5 * Mo;
   const comp = { C, Mn, Cr, Ni, Mo };
   const outside = Object.keys(MS_LIMITS).filter((k) => comp[k] > MS_LIMITS[k]);
-  return { value, sigma: MS_SIGMA_C, extrapolated: outside.length > 0, outside };
+  return { value, sigma: msSigmaForCarbon(C), extrapolated: outside.length > 0, outside, unreliable: C < 0.1 };
 }
 
 // Ae3 (upper critical temperature) from Andrews (1965), as listed in the Gorni steel heat-treatment handbook:
