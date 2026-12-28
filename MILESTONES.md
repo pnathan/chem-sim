@@ -236,3 +236,11 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
   Corrected to equivalent Fe-C with the paper's own coefficients, the bench liquidus differs by -41 to +42 C (mean |difference| 26.5 C, about 2-3 % of the temperature in C). The largest deviations are samples XIV and XIII, which the authors themselves
   flag as anomalous (measured freezing points lower than their computed values). High-purity iron: measured 1539 +/- 1 C; bench 1538.
 - tests/feCliquidus.test.mjs; the pass band was set after seeing the numbers (stated in the file).
+
+### Meyer & Entel (1998) Fe EAM (NIST, funcfl format): built for the martensite-austenite transformation  -- M4, exploratory
+- Found via a Mistral worker's search of the NIST Fe page (entry id and file name verified by me on the entry page). New funcfl parser (`parseFuncfl`), structure override in the engine (fcc/bcc), tests/meyerEntel.test.mjs.
+- Static: bcc a 2.866 A, Ecoh 4.291 eV (4.28 handbook); fcc a 3.686 A, E(fcc) - E(bcc) = +0.039 eV/atom (bcc stable at 0 K, fcc close above it, as in iron).
+- MELTING NOT OBTAINED: in the coexistence preparation the top half stayed largely crystalline at 5000 K (amplitude 0.65-0.7) and at 9000 K (0.4-0.5), i.e. at 2.8-5 times the real melting point, so this potential has no usable liquid state for my method;
+  bcc coexistence runs at 1750-2200 K stayed crystalline. Unsuitable for melt/solidify; not added to the registry.
+- The alpha-gamma transformation itself was NOT simulated: a cubic periodic box with an isotropic barostat cannot follow the Bain strain; a Parrinello-Rahman (cell-shape) barostat and free-energy (or heating/cooling hysteresis) runs are needed. That remains open.
+- Candidates reported by the worker (UNVERIFIED unless noted): Mueller-Erhart-Albe 2007 Fe-C bond-order (Tersoff-format; no NIST entry found), Lee 2006 Fe-C MEAM (NIST page lists it, MEAM engine not built), Chiesa-Derlet-Dudarev magnetic Fe (not seen).

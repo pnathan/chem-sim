@@ -11,6 +11,21 @@ import { MorseMD } from './morseMD.js';
 // where phi[i][j] (j <= i, also mirrored) is r*phi_ij(r) on the r grid. For a single-element file the legacy fields mass, a0, F, f, rphi are also set.
 const FALLBACK_A0 = { Cu: 3.615 };
 const ROOM_TEMP_STRUCTURE = { Cu: 'fcc', Ag: 'fcc', Au: 'fcc', Ni: 'fcc', Pd: 'fcc', Pt: 'fcc', Al: 'fcc', Pb: 'fcc', Fe: 'bcc', Mo: 'bcc', Ta: 'bcc', W: 'bcc', Mg: 'hcp', Co: 'hcp', Ti: 'hcp', Zr: 'hcp' };
+// Parse a LAMMPS single-element "funcfl" file (pair_style eam): F(rho), the effective charge Z(r) and the density rho(r) on uniform grids. The pair potential is
+// phi(r) = 27.2 * 0.529 * Z(r)^2 / r (eV, Hartree and Bohr conversions of the format), so r*phi = 27.2 * 0.529 * Z^2. Returns the same structure as parseSetfl.
+const SYMBOL_BY_Z = { 13: 'Al', 22: 'Ti', 24: 'Cr', 26: 'Fe', 27: 'Co', 28: 'Ni', 29: 'Cu', 42: 'Mo', 47: 'Ag', 74: 'W', 78: 'Pt', 79: 'Au', 82: 'Pb' };
+export function parseFuncfl(text) {
+  const lines = text.split(/\r?\n/), h = lines[1].trim().split(/\s+/), g = lines[2].trim().split(/\s+/).map(Number);
+  const [Nrho, drho, Nr, dr, cutoff] = g;
+  const nums = lines.slice(3).join(' ').trim().split(/\s+/).map(Number);
+  if (nums.length < Nrho + 2 * Nr) throw new Error('funcfl table too short');
+  const F = Float64Array.from(nums.slice(0, Nrho)), Z = nums.slice(Nrho, Nrho + Nr), f = Float64Array.from(nums.slice(Nrho + Nr, Nrho + 2 * Nr));
+  const rphi = Float64Array.from(Z, (z) => 27.2 * 0.529 * z * z);
+  const Zn = Number(h[0]), symbol = SYMBOL_BY_Z[Zn] || `Z${Zn}`;
+  const el = { symbol, Z: Zn, mass: Number(h[1]), a0: Number(h[2]), lattice: (h[3] || 'fcc').toLowerCase(), F, f, fij: null };
+  return { elements: [el], phi: [[rphi]], Nrho, drho, Nr, dr, cutoff, fs: false, Z: Zn, mass: el.mass, a0: el.a0, lattice: el.lattice, F, f, rphi };
+}
+
 export function parseSetfl(text, { fs = false } = {}) {
   const lines = text.split(/\r?\n/);
   const head3 = lines[3].trim().split(/\s+/);
@@ -71,8 +86,9 @@ export class EamMD extends MorseMD {
     const el = typeof opts.element === 'string' ? tab.elements.findIndex((e) => e.symbol === opts.element) : (opts.element ?? 0);
     if (el < 0) throw new Error('element not in table');
     const E = tab.elements[el];
-    if (E.lattice !== 'fcc' && E.lattice !== 'bcc') throw new Error(`lattice ${E.lattice} not supported by the engine`);
-    super({ ...opts, a: opts.a ?? E.a0, structure: E.lattice, pot: { D: 0, alpha: 1, r0: 1, mass: E.mass, a0: E.a0, rc: tab.cutoff, symbol: E.symbol } });
+    const structure = opts.structure ?? E.lattice;
+    if (structure !== 'fcc' && structure !== 'bcc') throw new Error(`lattice ${structure} not supported by the engine`);
+    super({ ...opts, a: opts.a ?? E.a0, structure, pot: { D: 0, alpha: 1, r0: 1, mass: E.mass, a0: E.a0, rc: tab.cutoff, symbol: E.symbol } });
     this.tab = tab; this.element = el;
     const sp = tab._sp || (tab._sp = { F: [], f: [], g: {} });
     const Fsp = (e) => sp.F[e] || (sp.F[e] = new Spline(tab.elements[e].F, tab.drho));
