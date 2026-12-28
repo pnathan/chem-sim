@@ -90,6 +90,8 @@ export class EamMD extends MorseMD {
     if (structure !== 'fcc' && structure !== 'bcc') throw new Error(`lattice ${structure} not supported by the engine`);
     super({ ...opts, a: opts.a ?? E.a0, structure, pot: { D: 0, alpha: 1, r0: 1, mass: E.mass, a0: E.a0, rc: tab.cutoff, symbol: E.symbol } });
     this.tab = tab; this.element = el;
+    this.skin = opts.skin ?? 0.6;                       // Verlet skin (A) added to the cutoff for the neighbour list
+    this.useNeighborList = opts.useNeighborList ?? true; // false: original all-pairs loop (reference path)
     const sp = tab._sp || (tab._sp = { F: [], f: [], g: {} });
     const Fsp = (e) => sp.F[e] || (sp.F[e] = new Spline(tab.elements[e].F, tab.drho));
     // density at an atom of type i due to a neighbour of type j: EAM/alloy uses f_j; Finnis-Sinclair uses the table of the NEIGHBOUR's element block indexed by i
@@ -123,13 +125,112 @@ export class EamMD extends MorseMD {
     this.types = Uint8Array.from(types);
     for (let i = 0; i < this.n; i++) this.mass[i] = this.tab.elements[this.types[i]].mass;
   }
-  computeForces() {
-    if (!this.tab) { this.pe = this.peRaw = this.virial = 0; return; }   // called by the base constructor before the tables are set
-    const { cutoff } = this.tab, Lx = this.Lx, Ly = this.Ly, Lz = this.Lz, n = this.n, x = this.x, f = this.f, types = this.types;
-    if (this.rho.length !== n) { this.rho = new Float64Array(n); this.Fp = new Float64Array(n); }
-    if (types.length !== n) this.types = new Uint8Array(n).fill(this.element);
-    const T = this.types, rho = this.rho, Fp = this.Fp, o = [0, 0], rc2 = cutoff * cutoff, hx = Lx / 2, hy = Ly / 2, hz = Lz / 2;
-    rho.fill(0); f.fill(0);
+  // Verlet neighbour list. For each atom i it holds the atoms j > i whose minimum-image distance at build time is below cutoff + skin.
+  // Stored CSR-style: neighbours of i are _nlIdx[_nlStart[i] .. _nlStart[i+1]), ascending in j, so the pair order equals the all-pairs loop.
+  // Cell list with cells of edge >= cutoff + skin; if the box holds fewer than 3 cells along any axis, every j is scanned instead.
+  // Positions are recorded as fractional coordinates (x/L), so a barostat that scales box and positions together does not force a rebuild.
+  buildNeighborList() {
+    const { cutoff } = this.tab, n = this.n, x = this.x, Lx = this.Lx, Ly = this.Ly, Lz = this.Lz;
+    const rl = cutoff + this.skin, rl2 = rl * rl, hx = Lx / 2, hy = Ly / 2, hz = Lz / 2;
+    const nx = Math.floor(Lx / rl), ny = Math.floor(Ly / rl), nz = Math.floor(Lz / rl);
+    const useCells = Math.min(nx, ny, nz) >= 3;
+    let head = null, next = null, cxa = null, cya = null, cza = null;
+    if (useCells) {
+      head = new Int32Array(nx * ny * nz).fill(-1); next = new Int32Array(n);
+      cxa = new Int32Array(n); cya = new Int32Array(n); cza = new Int32Array(n);
+      for (let i = 0; i < n; i++) {
+        let fx = x[3 * i] / Lx, fy = x[3 * i + 1] / Ly, fz = x[3 * i + 2] / Lz;
+        fx -= Math.floor(fx); fy -= Math.floor(fy); fz -= Math.floor(fz);   // wrapped fraction in [0, 1)
+        const cx = Math.min(nx - 1, Math.floor(fx * nx)), cy = Math.min(ny - 1, Math.floor(fy * ny)), cz = Math.min(nz - 1, Math.floor(fz * nz));
+        cxa[i] = cx; cya[i] = cy; cza[i] = cz;
+        const c = (cx * ny + cy) * nz + cz; next[i] = head[c]; head[c] = i;
+      }
+    }
+    const start = new Int32Array(n + 1), cand = new Int32Array(n);
+    let idx = new Int32Array(Math.max(64, 32 * n)), nnz = 0;
+    for (let i = 0; i < n; i++) {
+      start[i] = nnz;
+      // candidates: every j > i in the 27 neighbouring cells (distinct cells because nx, ny, nz >= 3), or all j > i in the fallback
+      let m = 0;
+      if (useCells) {
+        for (let ax = -1; ax <= 1; ax++) {
+          const ccx = (cxa[i] + ax + nx) % nx;
+          for (let ay = -1; ay <= 1; ay++) {
+            const ccy = (cya[i] + ay + ny) % ny;
+            for (let az = -1; az <= 1; az++) {
+              const ccz = (cza[i] + az + nz) % nz;
+              for (let j = head[(ccx * ny + ccy) * nz + ccz]; j !== -1; j = next[j]) if (j > i) cand[m++] = j;
+            }
+          }
+        }
+      } else for (let j = i + 1; j < n; j++) cand[m++] = j;
+      if (nnz + m > idx.length) { const b = new Int32Array(Math.max(2 * idx.length, nnz + m)); b.set(idx.subarray(0, nnz)); idx = b; }
+      const xi = x[3 * i], yi = x[3 * i + 1], zi = x[3 * i + 2];
+      for (let q = 0; q < m; q++) {
+        const j = cand[q];
+        let dx = xi - x[3 * j], dy = yi - x[3 * j + 1], dz = zi - x[3 * j + 2];
+        if (dx > hx) dx -= Lx; else if (dx < -hx) dx += Lx;
+        if (dy > hy) dy -= Ly; else if (dy < -hy) dy += Ly;
+        if (dz > hz) dz -= Lz; else if (dz < -hz) dz += Lz;
+        if (dx * dx + dy * dy + dz * dz < rl2) idx[nnz++] = j;
+      }
+      if (nnz - start[i] > 1) idx.subarray(start[i], nnz).sort();   // ascending j, as in the all-pairs loop
+    }
+    start[n] = nnz;
+    const ref = this._refX && this._refX.length === 3 * n ? this._refX : (this._refX = new Float64Array(3 * n));
+    const L = [Lx, Ly, Lz];
+    for (let k = 0; k < 3 * n; k++) ref[k] = x[k] / L[k % 3];
+    this._nlStart = start; this._nlIdx = idx; this._nlN = n; this._nlX = x; this._nlTypes = this.types; this._nlMass = this.mass;
+    this._nlRc = cutoff; this._nlSkin = this.skin; this._refL = L; this._nlBuilds = (this._nlBuilds || 0) + 1;
+    return nnz;
+  }
+  // True if the list is missing or stale. Stale = atom count, position array, type or mass array, cutoff or skin changed, or an atom
+  // (displacement from the reference in fractional coordinates, minimum image, current box) plus the box strain could have closed a skin.
+  // Bound: a pair's distance changes by at most 2 * maxDisp + emax * r_build, with r_build < cutoff + skin; the list is exact while that is < skin.
+  _needsNeighborRebuild() {
+    if (!this._nlStart) return true;
+    const { cutoff } = this.tab, n = this.n, x = this.x, ref = this._refX, Lr = this._refL;
+    if (this._nlN !== n || this._nlX !== x || this._nlTypes !== this.types || this._nlMass !== this.mass || this._nlRc !== cutoff || this._nlSkin !== this.skin || ref.length !== 3 * n) return true;
+    const L = [this.Lx, this.Ly, this.Lz];
+    let emax = 0;
+    for (let k = 0; k < 3; k++) { if (!(Lr[k] > 0)) return true; emax = Math.max(emax, Math.abs(L[k] / Lr[k] - 1)); }
+    let d2max = 0;
+    for (let i = 0; i < n; i++) {
+      let s = 0;
+      for (let k = 0; k < 3; k++) { let d = x[3 * i + k] / L[k] - ref[3 * i + k]; d -= Math.round(d); d *= L[k]; s += d * d; }
+      if (s > d2max) d2max = s;
+    }
+    return 2 * Math.sqrt(d2max) + emax * (cutoff + this.skin) >= this.skin;
+  }
+  // Pair pass over the neighbour list: same pair data as _collectPairsAll (i < j, dx = x_i - x_j minimum image, only r < cutoff kept).
+  _collectPairsList(rho) {
+    if (this._needsNeighborRebuild()) this.buildNeighborList();
+    const { cutoff } = this.tab, Lx = this.Lx, Ly = this.Ly, Lz = this.Lz, n = this.n, x = this.x, T = this.types, o = [0, 0];
+    const rc2 = cutoff * cutoff, hx = Lx / 2, hy = Ly / 2, hz = Lz / 2, st = this._nlStart, nl = this._nlIdx;
+    const pairs = this._pairs || (this._pairs = []);
+    let np = 0;
+    for (let i = 0; i < n; i++) {
+      for (let p = st[i], pe = st[i + 1]; p < pe; p++) {
+        const j = nl[p];
+        let dx = x[3 * i] - x[3 * j], dy = x[3 * i + 1] - x[3 * j + 1], dz = x[3 * i + 2] - x[3 * j + 2];
+        if (dx > hx) dx -= Lx; else if (dx < -hx) dx += Lx;
+        if (dy > hy) dy -= Ly; else if (dy < -hy) dy += Ly;
+        if (dz > hz) dz -= Lz; else if (dz < -hz) dz += Lz;
+        const r2 = dx * dx + dy * dy + dz * dz;
+        if (r2 >= rc2) continue;
+        const r = Math.sqrt(r2);
+        this._fsp(T[i], T[j]).eval(r, o); rho[i] += o[0]; const dfj = o[1];      // density at i from a neighbour of type j
+        this._fsp(T[j], T[i]).eval(r, o); rho[j] += o[0]; const dfi = o[1];      // density at j from a neighbour of type i
+        if (np * 8 >= pairs.length) pairs.length = (np + 1024) * 8;
+        const b = np * 8; pairs[b] = i; pairs[b + 1] = j; pairs[b + 2] = dx; pairs[b + 3] = dy; pairs[b + 4] = dz; pairs[b + 5] = r; pairs[b + 6] = dfj; pairs[b + 7] = dfi; np++;
+      }
+    }
+    return np;
+  }
+  // Original O(N^2) pair pass over all i < j (reference path, used when useNeighborList === false).
+  _collectPairsAll(rho) {
+    const { cutoff } = this.tab, Lx = this.Lx, Ly = this.Ly, Lz = this.Lz, n = this.n, x = this.x, T = this.types, o = [0, 0];
+    const rc2 = cutoff * cutoff, hx = Lx / 2, hy = Ly / 2, hz = Lz / 2;
     const pairs = this._pairs || (this._pairs = []);
     let np = 0;
     for (let i = 0; i < n - 1; i++) {
@@ -147,6 +248,17 @@ export class EamMD extends MorseMD {
         const b = np * 8; pairs[b] = i; pairs[b + 1] = j; pairs[b + 2] = dx; pairs[b + 3] = dy; pairs[b + 4] = dz; pairs[b + 5] = r; pairs[b + 6] = dfj; pairs[b + 7] = dfi; np++;
       }
     }
+    return np;
+  }
+  computeForces() {
+    if (!this.tab) { this.pe = this.peRaw = this.virial = 0; return; }   // called by the base constructor before the tables are set
+    const n = this.n, f = this.f, types = this.types;
+    if (this.rho.length !== n) { this.rho = new Float64Array(n); this.Fp = new Float64Array(n); }
+    if (types.length !== n) this.types = new Uint8Array(n).fill(this.element);
+    const T = this.types, rho = this.rho, Fp = this.Fp, o = [0, 0];
+    rho.fill(0); f.fill(0);
+    const np = this.useNeighborList !== false ? this._collectPairsList(rho) : this._collectPairsAll(rho);
+    const pairs = this._pairs;
     let pe = 0;
     for (let i = 0; i < n; i++) { this._Fsp(T[i]).eval(rho[i], o); pe += o[0]; Fp[i] = o[1]; }
     let virial = 0, wxx = 0, wyy = 0, wzz = 0;
