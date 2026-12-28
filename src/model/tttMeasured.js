@@ -38,3 +38,21 @@ export function coolingOutcome(samples) {
   }
   return { pearliteStarts: false, progress: I };
 }
+
+// Koistinen-Marburger form f(T) = 1 - exp(-beta (Ms - T)). beta is DERIVED from the circular's statement that practically all austenite has transformed by 79 C when Ms is 221 C, taking
+// "practically all" as 95 %: beta = ln(20) / (221 - 79) = 0.0211 per K. The 95 % reading is an assumption (a 99 % reading gives 0.032); no independent measurement of beta is used.
+export const KM_BETA = Math.log(20) / (TTT_EUTECTOID.MsC - TTT_EUTECTOID.martensiteCompleteC);
+export const martensiteFraction = (TC) => (TC >= TTT_EUTECTOID.MsC ? 0 : 1 - Math.exp(-KM_BETA * (TTT_EUTECTOID.MsC - TC)));
+
+// Outcome along a simulated cooling history for the eutectoid steel. history = [{t, TC}, ...] in seconds and C, covering at least the cooling segment.
+// Considers the path from the last time the charge was above 727 C (austenitised). Returns a short plain-language record.
+export function quenchReport(history) {
+  let iStart = -1;
+  for (let i = history.length - 1; i >= 0; i--) if (history[i].TC > 727) { iStart = i; break; }
+  if (iStart < 0 || iStart >= history.length - 1) return { state: 'not-cooled' };
+  const seg = history.slice(iStart), now = seg[seg.length - 1];
+  const out = coolingOutcome(seg);
+  if (out.pearliteStarts) return { state: 'pearlite', TC: out.TC, t: out.t - seg[0].t, nowC: now.TC };
+  if (now.TC < TTT_EUTECTOID.MsC) return { state: 'martensite', fraction: martensiteFraction(now.TC), nowC: now.TC };
+  return { state: 'austenite', progress: out.progress, nowC: now.TC };
+}

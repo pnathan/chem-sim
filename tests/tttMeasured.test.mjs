@@ -20,3 +20,13 @@ test('a fast quench (1000 K/s from 727 C) passes the nose without pearlite; a sl
   assert.equal(coolingOutcome(cool(1000)).pearliteStarts, false);
   assert.equal(coolingOutcome(cool(0.5)).pearliteStarts, true);
 });
+
+import { quenchReport, martensiteFraction, KM_BETA } from '../src/model/tttMeasured.js';
+test('quench report: slow furnace cool gives pearlite; a quench to room temperature gives about 100 % martensite by the 95 % reading; reheated-only gives not-cooled', () => {
+  const slow = [{ t: 0, TC: 800 }, ...Array.from({ length: 60 }, (_, i) => ({ t: 1 + i * 10, TC: 727 - i * 2.2 }))];
+  assert.equal(quenchReport(slow).state, 'pearlite');
+  const quench = [{ t: 0, TC: 800 }, { t: 0.1, TC: 727 }, ...Array.from({ length: 400 }, (_, i) => ({ t: 0.1 + (i + 1) * 0.01, TC: 727 - (i + 1) * 1.8 }))];
+  const q = quenchReport(quench); assert.equal(q.state, 'martensite'); assert.ok(q.fraction > 0.9);
+  assert.equal(quenchReport([{ t: 0, TC: 25 }, { t: 1, TC: 300 }, { t: 2, TC: 800 }]).state, 'not-cooled');
+  assert.ok(Math.abs(martensiteFraction(79) - 0.95) < 1e-9 && martensiteFraction(221) === 0 && KM_BETA > 0.02 && KM_BETA < 0.022);
+});

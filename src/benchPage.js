@@ -9,6 +9,7 @@ import { createAtomsView } from './render/atomsView.js';
 import { createBench } from './render/bench.js';
 import { createMdView } from './render/mdView.js';
 import { createMartensiteView, MARTENSITE_MAX_WT } from './render/martensiteView.js';
+import { quenchReport, TTT_EUTECTOID } from './model/tttMeasured.js';
 import { MD_REGISTRY, MD_SYMBOLS, MD_NOT_OFFERED } from './data/mdRegistry.js';
 import { createPottsView } from './render/pottsView.js';
 import { latticeAt } from './model/materialState.js';
@@ -167,6 +168,19 @@ function frame(now) {
   atoms.render(dt);
   const isFeC = sel.value === 'Fe-C';
   $('martwrap').style.display = isFeC ? 'block' : 'none';
+  $('kinwrap').style.display = isFeC ? 'block' : 'none';
+  if (isFeC) {
+    const near = Math.abs(x - 0.85) <= 0.1;
+    if (!near) $('kinNote').textContent = `No measured transformation-kinetics data for ${x.toFixed(2)} wt% C in this simulator: the only measured anchors are for 0.85 wt% C steel (NBS Circular 495). Set the composition to 0.85 to see them applied.`;
+    else {
+      const q = quenchReport(hist.map((h) => ({ t: h.t, TC: h.T })));
+      const head = `Measured anchors for ${TTT_EUTECTOID.steel} (${TTT_EUTECTOID.source}): empirical interpolation, valid 566-704 C, one composition. `;
+      $('kinNote').textContent = head + (q.state === 'not-cooled' ? 'Heat above 727 C (austenite) and then cool to see the outcome.'
+        : q.state === 'pearlite' ? `Along this cooling curve pearlite starts at ${q.TC.toFixed(0)} C, ${q.t.toFixed(0)} s after leaving 727 C (additivity rule on the measured start times).`
+        : q.state === 'martensite' ? `Cooling passed the nose without pearlite starting: at ${q.nowC.toFixed(0)} C about ${(100 * q.fraction).toFixed(0)} % martensite (Koistinen-Marburger form, rate constant derived from the circular's statement that nearly all austenite is transformed by 79 C; assumption 95 %).`
+        : `Austenite, no pearlite yet (additivity progress ${(100 * q.progress).toFixed(0)} %) at ${q.nowC.toFixed(0)} C.`);
+    }
+  }
   if (isFeC) {
     if (!martView) martView = createMartensiteView($('mart'));
     const mi = martView.setComposition(x);
