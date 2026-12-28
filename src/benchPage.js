@@ -14,6 +14,7 @@ import { QUENCHANTS, QUENCH_RUN_S, simulateQuench, effectiveH } from './model/qu
 import { drawQuenchChart } from './render/quenchChart.js';
 import { MD_REGISTRY, MD_SYMBOLS, MD_NOT_OFFERED } from './data/mdRegistry.js';
 import { createPottsView } from './render/pottsView.js';
+import { gbActivation } from './data/selfDiffusion.js';
 import { latticeAt } from './model/materialState.js';
 import { solidusT, liquidusT } from './model/feC.js';
 
@@ -207,10 +208,11 @@ function frame(now) {
   bench3d.update({ TC: T, meltFrac: liq, power_kW: P / Math.max(0.1, Number($('p').max)) * 8 });
   bench3d.render();
   const solidusC = cur.mat.kind === 'pure' ? cur.mat.TmC : cur.mat.kind === 'tabulated' ? interpRow(cur.mat, x, 2) : cur.mat.kind === 'feC' ? solidusT(x) : SYSTEMS[cur.mat.system].eutectic.TE;
-  micro.update({ simSeconds: sim, TK: T + 273.15, TrefK: solidusC + 273.15, liquid: liq > 0.02 });
+  const gb = gbActivation(cur.mat.kind === 'pure' ? cur.mat.element : cur.mat.kind === 'feC' ? 'Fe' : cur.mat.A);
+  micro.update({ simSeconds: sim, TK: T + 273.15, TrefK: solidusC + 273.15, liquid: liq > 0.02, QgbEV: gb.Q_eV });
   micro.draw();
   const ms = micro.stats();
-  $('microNote').textContent = `Potts model, 2D: ${ms.grains} grains, mean area ${ms.meanArea.toFixed(1)} sites, ${ms.mcs} Monte Carlo steps since solidification. Grains coarsen at a thermally activated rate (assumed Q = 0.8 eV), so slower cooling gives coarser grains. Size scale is not in micrometres.`;
+  $('microNote').textContent = `Potts model, 2D: ${ms.grains} grains, mean area ${ms.meanArea.toFixed(1)} sites, ${ms.mcs} Monte Carlo steps since solidification. Grains coarsen at a thermally activated rate with Q = ${gb.source}; the rate prefactor is assumed, so the time scale is not calibrated. Slower cooling gives coarser grains. Size scale is not in micrometres.`;
   requestAnimationFrame(frame);
 }
 

@@ -317,3 +317,17 @@ Reference values for Cp and the heat of fusion are the NIST-JANAF numbers parsed
 - Worker note: the Zenodo records suggested for open cooling-curve data are unreachable from this environment (403, host not allowed by the network policy); not circumvented.
 - Qualitative cross-check of the oil curves with measured values: a review (Metals 2021, 11, 974, CC BY, Table 1; inverse heat-conduction results for probe tests) lists combined heat-transfer coefficients for STILL oil of 2,700-4,250 W/m2K (mineral oil at 30 C: 2,697 for a 28 mm probe, 3,848 for 44 mm; oil at 66 C: 4,246; oil at 130 C: 3,000).
   The calibrated fast oil peaks at 5,400 W/m2K (25-100 % above these) and the generic slow oil at 1,000 W/m2K (well below): same order of magnitude as the measurements, no better; the fast-oil peak is probably inflated by treating a finite 12.5 x 60 mm probe as an infinite cylinder. The review contains no water values.
+
+### Self-diffusion activation energies of seven fcc metals from the EAM potentials (scripts/vacancyAll.mjs; relaxed vacancy at fixed volume; 2026-12-28)
+| Metal | E_f (eV) model / recalled | E_m (eV) | Q model (eV) | Q recalled measured | Difference |
+|---|---|---|---|---|---|
+| Al (Mendelev) | 0.66 / 0.67 | 0.64 | 1.30 | 1.31 | -1 % |
+| Cu (Mishin) | 1.27 / 1.28 | 0.69 | 1.96 | 2.04 | -4 % |
+| Au (Zhou) | 1.00 / 0.93 | 0.59 | 1.59 | 1.76 | -10 % |
+| Ni (Zhou) | 1.70 / 1.7 | 0.87 | 2.58 | 2.9 | -11 % |
+| Ag (Zhou) | 1.10 / 1.11 | 0.59 | 1.69 | 1.91 | -11 % |
+| Pd (Zhou) | 1.55 / 1.7 | 0.82 | 2.37 | 2.76 | -14 % |
+| Pb (Zhou) | 0.59 / 0.5 | 0.30 | 0.89 | 1.1 | -19 % |
+- Q = E_f + E_m is largely held out (the potentials were fitted to E_f at most); all within 20 %, five within 11 %. Measured values are recalled handbook-type numbers.
+- Use: the grain (Potts) view now takes its activation energy as 0.5 x the model Q (rule of thumb Q_gb about 0.4-0.6 Q_lattice, recalled; a search summary quotes 0.89 eV for nanocrystalline Cu grain growth vs 0.98 here) for these metals and keeps the assumed 0.8 eV elsewhere; the page says which.
+  The prefactor and the time scale remain assumed; grain-boundary mobility itself was NOT computed. Searches for measured grain-growth tables returned only summaries (Mistral worker blocked by its spend limit; own search results contained no readable tables).
