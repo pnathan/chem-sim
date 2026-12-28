@@ -39,7 +39,7 @@ export function createMdView(canvas, { symbol = 'Cu', ratio = 1, stepsPerFrame =
   function build(tab, elementIndex) {
     const E = tab.elements[elementIndex], nxy = Math.ceil((2.05 * tab.cutoff) / E.a0);   // lateral size must exceed twice the cutoff
     pot = { a0: E.a0, nn: E.lattice === 'bcc' ? (E.a0 * Math.sqrt(3)) / 2 : E.a0 / Math.SQRT2 };
-    md = new EamMD({ table: tab, element: elementIndex, nx: nxy, ny: nxy, nz: 4, a: E.a0 * 1.003, T: 300, seed: 21 });
+    md = new EamMD({ table: tab, element: elementIndex, nx: nxy, ny: nxy, nz: 4, a: E.a0 * 1.003, T: 300, seed: 21, skipBoxCheck: true });   // checked below, after the vacuum is added
   }
   function load(sym, newRatio) {
     curSymbol = sym; curRatio = newRatio; md = null;
@@ -54,7 +54,7 @@ export function createMdView(canvas, { symbol = 'Cu', ratio = 1, stepsPerFrame =
     build(EAM_TABLES[sym], 0); finishLoad();
   }
   function finishLoad() {
-    md.Lz += 16;                                 // 16 A of vacuum: two free surfaces
+    md.Lz += 16; md.assertBox();   // slab thickness may be below twice the cutoff; with the vacuum the periodic images in z are separated by more than the cutoff                                 // 16 A of vacuum: two free surfaces
     md.computeForces();
     slabH = 4 * pot.a0;
     camera.position.set(md.Lx * 1.5, slabH * 1.3, md.Lx * 1.5);

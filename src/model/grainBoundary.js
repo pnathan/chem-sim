@@ -31,12 +31,12 @@ export function buildSigma5(table, { element = 0, W = 18, periodsY = 2, cellsZ =
     for (const r of kept) { let d2 = 0; for (let m = 0; m < 3; m++) { const L = [Lx, Ly, Lz][m]; let d = Math.abs(q[m] - r[m]); d = Math.min(d, L - d); d2 += d * d; } if (d2 < minD2) { ok = false; break; } }
     if (ok) kept.push(q);
   }
-  const md = new EamMD({ table, element, cells: 1, a, T: 0.001, seed: 1 });
+  const md = new EamMD({ table, element, cells: 1, a, T: 0.001, seed: 1, skipBoxCheck: true });
   const n = kept.length;
   md.n = n; md.x = new Float64Array(3 * n); md.v = new Float64Array(3 * n); md.f = new Float64Array(3 * n); md.x0 = new Float64Array(3 * n); md.disp = new Float64Array(3 * n);
   md.mass = new Float64Array(n).fill(E.mass); md.types = new Uint8Array(n).fill(element);
   kept.forEach((p, i) => { md.x[3 * i] = md.x0[3 * i] = p[0]; md.x[3 * i + 1] = md.x0[3 * i + 1] = p[1]; md.x[3 * i + 2] = md.x0[3 * i + 2] = p[2]; });
-  md.Lx = Lx; md.Ly = Ly; md.Lz = Lz; md.computeForces();
+  md.Lx = Lx; md.Ly = Ly; md.Lz = Lz; md.assertBox(); md.computeForces();
   return { md, area: Ly * Lz, n };
 }
 

@@ -82,10 +82,16 @@ export class EamMD extends MorseMD {
     const gsp = (i, j) => { const key = i * 64 + j; return sp.g[key] || (sp.g[key] = new Spline(tab.phi[i][j], tab.dr)); };
     this._Fsp = Fsp; this._fsp = fsp; this._gsp = gsp;
     this.types = new Uint8Array(this.n).fill(el);
+    if (!opts.skipBoxCheck) this.assertBox();
     if (opts.types) this.setTypes(opts.types);
     this.rho = new Float64Array(this.n); this.Fp = new Float64Array(this.n);
     this.computeForces();
     if (opts.T) this.initVelocities(opts.T);
+  }
+  // Minimum-image forces are only correct when every box length exceeds twice the cutoff (otherwise periodic images inside the cutoff are silently dropped).
+  assertBox() {
+    const need = 2 * this.tab.cutoff;
+    if (Math.min(this.Lx, this.Ly, this.Lz) < need - 1e-9) throw new Error(`box ${this.Lx.toFixed(2)} x ${this.Ly.toFixed(2)} x ${this.Lz.toFixed(2)} A is smaller than twice the cutoff (${need.toFixed(2)} A)`);
   }
   // Append atoms (interstitials, extra species): positions is an array of [x, y, z]; type an element index.
   addAtoms(positions, type) {

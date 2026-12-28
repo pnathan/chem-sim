@@ -15,7 +15,7 @@ test('table parses: 10000-point F, f, r*phi; cutoff 5.5068 A; Cu, a0 3.615', () 
 });
 
 test('forces equal the numerical gradient of the energy (random displaced cell, tolerance 1e-4 eV/A)', () => {
-  const md = new EamMD({ table, cells: 3, a: 3.615, T: 0.001, seed: 4 });
+  const md = new EamMD({ table, cells: 4, a: 3.615, T: 0.001, seed: 4 });
   for (let i = 0; i < md.x.length; i++) md.x[i] += 0.08 * (Math.sin(7.3 * i) + Math.cos(3.1 * i)) / 2;
   md.computeForces();
   const h = 1e-4;

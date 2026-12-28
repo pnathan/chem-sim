@@ -205,3 +205,18 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
 - The melt preparation was checked to give a liquid half for Mo and W (top-half density-wave amplitude 0.01-0.13 at the preparation temperature), so a crystal that persists means a model Tm above the tested range.
 - Ni99 needed a hotter melt preparation (7000 K): at 3800 K the top half stayed partly ordered (amplitude 0.25-0.4) and the first set of runs (solid grows to 2250 K) was discarded.
 - Summary of every melting bracket measured so far (round 1 + 2): within +/-10 %: Cu Mishin, Al Mendelev, Fe Mendelev #5, Ta Zhou. Borderline (+/-10 %): Pd, Ag, Pb (Zhou). Failing: Ni (Zhou and Mishin), Au, Pt, Mo, W, Al (Zhou), Cu (Morse).
+
+### Brass melting from the atoms: Clement & Auger (2022) Cu-Zn EAM, equal-composition coexistence (2026-12-28)
+- scripts/coexistence.mjs with `alloy:` model: random substitutional Cu-Zn, SAME composition in the crystal half and the (pre-melted) liquid half, 512 atoms, 40 ps per temperature.
+  This locates the temperature where a solid and a liquid of equal composition coexist, which lies between the solidus and the liquidus.
+- Pure Cu, this potential: solid grows at 1150 and 1300 K, melts at 1450 and 1600 K: Tm 1300-1450 K (midpoint 1375 K) vs 1358 K measured (+1 %).
+- Cu-30 at% Zn: solid grows at 1000 and 1100 K, melts at 1200 and 1300 K: 1100-1200 K (midpoint 1150 K).
+- Measured Cu-30Zn melting window: about 1188-1228 K (solidus 915 C, liquidus 955 C, recalled); this repo's digitised diagram gives 915-945 C = 1188-1218 K. The upper bracket edge (1200 K) lies inside that window;
+  the midpoint is -4 % from the window centre. The 100 K temperature step is coarse; a finer scan would tighten this.
+- Melting-point depression by 30 at% Zn: model about 225 K (1375 -> 1150), experiment about 155 K (1358 -> 1203): the model over-predicts the depression by about 45 %, although the absolute alloy value is within about 5 %.
+- Nothing about the alloy's melting was put in by hand: the lowering emerges from the Cu-Zn potential.
+
+### Process notes
+- Mistral Vibe (headless, `vibe -p`) was installed in a scratch virtualenv and used for independent second opinions at the user's suggestion (key supplied through the environment's credential store). Used so far: a read-only code review of eamMD.js, interstitial.js, grainBoundary.js and vacancy.js
+  (no bugs in force/virial signs, bicrystal construction, unit conversion or FIRE; it raised the missing box-size check, now added as `EamMD.assertBox`), and an independent recollection of the LAMMPS eam/fs density-table convention,
+  which agrees with the one implemented (`type2rhor[jtype][itype]`). Both are recollections by a model, not verifications against the source.
