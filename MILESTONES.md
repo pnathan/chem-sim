@@ -191,3 +191,17 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
 - Cu (Mishin 2001): lowest energy 0.905 J/m2 (496 atoms; translation of half a nearest-neighbour distance along the boundary). Other translations: 1.05-1.21; a badly expanded one 2.4.
   Reference points are recalled simulation values (about 0.9) and a recalled experimental average for general high-angle boundaries (about 0.6 J/m2); there is no experimental value for this boundary, so this is a sanity check, not a validation.
 - NOT yet connected: the Potts grain view still uses an assumed activation energy and prefactor. Using this energy needs a boundary mobility (e.g. from molecular dynamics of a curvature-driven or stress-driven boundary), not yet computed.
+
+### Melting survey, round 2 and the full picture (coexistence, 4 temperatures x 40 ps unless noted; 2026-12-28)
+| Metal / potential | Solid grows at (K) | Melts / liquid at (K) | Model Tm | Measured (K) | Error | Verdict (+/-10 %) |
+|---|---|---|---|---|---|---|
+| Au, Zhou | 800, 900, 1000, 1080 | 1136 | 1080-1136 | 1337 | -17 % (-19 to -15) | fails |
+| Pt, Zhou | none | melts at all four (lowest 1735) | below 1735 | 2041 | worse than -15 % (lower bracket not measured) | fails |
+| Ni, Zhou | 1469 | 1520 (slow), 1580+ | 1469-1520 | 1728 | -13.5 % (-15 to -12) | fails (just) |
+| Ni, Mishin 1999 (Ni99) | 1650, 1850, 2050 | 2250 | 2050-2250 | 1728 | +24 % (+19 to +30) | fails; static properties excellent (a 3.520, Ecoh 4.45, B 183, C' 51) |
+| Mo, Zhou | crystal at all four, up to 3330 | none | above 3330 | 2896 | worse than +15 % | fails (upper bracket not measured) |
+| W, Zhou | crystal at all four, up to 4250 | none | above 4250 | 3695 | worse than +15 % | fails (upper bracket not measured) |
+| Ta, Zhou | 2800, 3125 | 3455 (liquid) | 3125-3455 | 3290 | 0 % (-5 to +5) | passes |
+- The melt preparation was checked to give a liquid half for Mo and W (top-half density-wave amplitude 0.01-0.13 at the preparation temperature), so a crystal that persists means a model Tm above the tested range.
+- Ni99 needed a hotter melt preparation (7000 K): at 3800 K the top half stayed partly ordered (amplitude 0.25-0.4) and the first set of runs (solid grows to 2250 K) was discarded.
+- Summary of every melting bracket measured so far (round 1 + 2): within +/-10 %: Cu Mishin, Al Mendelev, Fe Mendelev #5, Ta Zhou. Borderline (+/-10 %): Pd, Ag, Pb (Zhou). Failing: Ni (Zhou and Mishin), Au, Pt, Mo, W, Al (Zhou), Cu (Morse).
