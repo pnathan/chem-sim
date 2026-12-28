@@ -183,3 +183,27 @@ test('bench tin melting point agrees with the NIST SRM 741a certified freezing p
   const { pureMaterial } = await import('../src/model/eutecticBench.js');
   assert.ok(Math.abs(pureMaterial('Sn').TmC - 231.928) < 0.01);
 });
+
+// Pure-metal solid enthalpy now comes from the NIST-JANAF tables (src/data/janafSolid.js). Before 2026-12-28 the bench used a constant solid heat capacity taken at 298 K, which underestimated the
+// energy needed to reach the melting point by 12 % (Cu, Al) to 56 % (Mn) relative to the same tables. These tests check the implementation against the table (it is the data source, so they test
+// the interpolation/inversion, not the data) and document the size of the old error.
+test('pure metals: heating energy to 0.95 Tm matches the JANAF table within 1 % for all metals that have one, and exceeds the old constant-cp energy by 5-60 % (Zn 7 %, Mn 56 % at 0.95 Tm)', async () => {
+  const { pureMaterial, enthalpyFromT, PURE_SYMBOLS } = await import('../src/model/eutecticBench.js');
+  const { JANAF_SOLID } = await import('../src/data/janafSolid.js');
+  const { ELEMENTS } = await import('../src/data/elements.js');
+  let n = 0;
+  for (const s of PURE_SYMBOLS) {
+    const J = JANAF_SOLID[s]; if (!J) continue;
+    const TK = 0.95 * J.Tm_janaf, m = pureMaterial(s), M = ELEMENTS[s].mass_u;
+    let jan = null; for (let i = 0; i < J.H.length - 1; i++) if (TK >= J.H[i][0] && TK < J.H[i + 1][0]) jan = J.H[i][1] + ((J.H[i + 1][1] - J.H[i][1]) * (TK - J.H[i][0])) / (J.H[i + 1][0] - J.H[i][0]);
+    const bench = (enthalpyFromT(m, TK - 273.15, 0) * M) / 1000, oldConst = (J.cpS298 * (TK - 298.15)) / 1000;
+    assert.ok(Math.abs(bench / jan - 1) < 0.01, `${s}: bench ${bench} vs JANAF ${jan}`);
+    assert.ok(jan / oldConst > 1.05 && jan / oldConst < 1.6, `${s}: JANAF / old constant-cp energy = ${(jan / oldConst).toFixed(2)}`);
+    n++;
+  }
+  assert.ok(n >= 15, `${n} metals checked`);
+});
+test('bench offers the six added metals with JANAF thermochemistry (Mg Ti Co Zr Ta W)', async () => {
+  const { PURE_SYMBOLS } = await import('../src/model/eutecticBench.js');
+  for (const s of ['Mg', 'Ti', 'Co', 'Zr', 'Ta', 'W']) assert.ok(PURE_SYMBOLS.includes(s), s);
+});

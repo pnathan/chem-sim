@@ -256,3 +256,12 @@ that was NOT used to choose the model, with a pre-declared band. Anything else i
 - Not available in this source: bainite start/finish numbers, other carbon contents, alloy effects.
 - Bench integration: on the Fe-C bench near 0.85 wt% C (+/-0.1) the measured anchors are applied to the simulated cooling history (additivity on the measured start times; martensite by a Koistinen-Marburger form whose rate constant 0.0211/K is DERIVED from the circular's statement that nearly all austenite is transformed by 79 C, assuming "nearly all" = 95 %).
   Browser run (0.85 wt% C, melted, cooled by radiation): pearlite starts at 663 C, 200 s after leaving 727 C. At other compositions the page states that no measured data exist. The bench's own radiative cooling is slow, so quench outcomes need a faster cooling model (not built).
+
+### Bench heating energy was wrong by 7-56 %; fixed from the JANAF tables (2026-12-28)
+- Found while adding metals: the generic bench used a constant solid heat capacity equal to Cp(298 K), but the energy needed to heat a metal to its melting point is larger. Against the NIST-JANAF H(T) - H(298 K) tables the old energy to
+  reach 0.95 Tm was too low by about 7 % (Zn), 12-15 % (Cu, Al), 45 % (Mo), 56 % (Mn): the simulated metals reached their melting point too early.
+- Fix: src/data/janafSolid.js (solid-phase H(T) tables read from the JANAF pages, including solid-solid transition jumps) now drives the solid enthalpy of every pure metal that has a table; alloys built from pure components use the mean solid Cp over their own solid range;
+  Sn has no JANAF table (404) and still uses a constant. tests/eutecticBench.test.mjs checks the implementation against the tables (they are the data source, so this is not independent) and documents the size of the old error.
+- Six metals added to the bench with JANAF fusion and heat-capacity data: Mg, Ti, Co, Zr, Ta, W (JANAF melting points differ slightly from the CRC values kept in elements.js, e.g. Ta 3258 vs 3290 K). Liquid Cp is the value at the melting point.
+- Still constant: liquid Cp (JANAF value at Tm); Ag, Au, Pt, Pd have no table on that server (404) and are not on the bench.
+- Not independently validated: no measured heating curve exists for any bench; the tables are evaluated thermochemical data, not a heating-time measurement.

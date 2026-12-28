@@ -8,6 +8,7 @@
 // cooling curves (milestone M1).
 import { SYSTEMS } from '../data/systems.js';
 import { ELEMENTS } from '../data/elements.js';
+import { JANAF_SOLID } from '../data/janafSolid.js';
 import { CUZN } from '../data/cuZnLiquidus.js';
 import { CUSN } from '../data/cuSnLiquidus.js';
 import { enthalpyFromT as feEnthalpy, temperatureFromEnthalpy as feTemperature } from './furnace.js';
@@ -23,11 +24,25 @@ const SIGMA = 5.670374419e-8;
 //   Sn: WebElements (secondary, citing NBS): Cp(298.15 K, white) = 27.0 J/(mol K) -> 0.2274 kJ/(kg K);
 //       fusion 7.0 kJ/mol -> 59.0 kJ/kg (secondary; JANAF Sn table not retrieved). Sn liquid Cp: NOT checked.
 // Status: 'partly-checked'. Not validated against measured cooling curves (milestone M1).
+// Solid enthalpy from the JANAF tables: H(T) - H(298.15 K) in kJ/mol by piecewise-linear interpolation (rows at solid-solid transitions appear twice, giving the jump); beyond the last
+// row the final slope is extended. meanCpSolidKJkgK(sym, T2) is the mean heat capacity from 298.15 K to T2 (kelvin), used by alloys built from pure components.
+function janafH(sym, TK) {
+  const rows = JANAF_SOLID[sym].H;
+  if (TK <= rows[0][0]) return 0;
+  for (let i = 0; i < rows.length - 1; i++) {
+    const [T0, H0] = rows[i], [T1, H1] = rows[i + 1];
+    if (TK >= T0 && TK < T1 && T1 > T0) return H0 + ((H1 - H0) * (TK - T0)) / (T1 - T0);
+  }
+  const [Ta, Ha] = rows[rows.length - 2], [Tb, Hb] = rows[rows.length - 1];
+  return Hb + ((Hb - Ha) / (Tb - Ta)) * (TK - Tb);
+}
+export function meanCpSolidKJkgK(sym, T2K) { return ((janafH(sym, T2K) / (T2K - 298.15)) / ELEMENTS[sym].mass_u) * 1000; }   // kJ/mol/K -> kJ/kg/K
+
 export const SNPB_MATERIAL = {
   name: 'Sn-Pb',
   kind: 'eutectic',
   system: 'SnPb',
-  cpSolid_kJkgK: { Sn: 0.227, Pb: 0.1295 },
+  cpSolid_kJkgK: { Sn: 0.227, Pb: meanCpSolidKJkgK('Pb', 456) },   // Sn: constant (no JANAF table); Pb: mean over 298-456 K from JANAF
   cpLiquid_kJkgK: { Sn: 0.255, Pb: 0.1478 },   // Sn liquid: unchecked
   latent_kJkg: { Sn: 59.0, Pb: 23.0 },
   status: 'partly-checked',
@@ -40,7 +55,7 @@ export const ALSI_MATERIAL = {
   name: 'Al-Si',
   kind: 'eutectic',
   system: 'AlSi',
-  cpSolid_kJkgK: { Al: 0.897, Si: 0.705 },
+  cpSolid_kJkgK: { Al: meanCpSolidKJkgK('Al', 850), Si: meanCpSolidKJkgK('Si', 850) },   // mean over 298-850 K from JANAF
   cpLiquid_kJkgK: { Al: 1.18, Si: 1.125 },
   latent_kJkg: { Al: 397, Si: 1788 },
   status: 'recalled',
@@ -70,6 +85,13 @@ const PURE_DATA = {
   Mo: { cpS: 23.933, cpL: 37.656, dH: 125.867 - 89.885, status: 'checked (JANAF Mo-001)' },
   V: { cpS: 24.896, cpL: 46.204, dH: 85.392 - 62.547, status: 'checked (JANAF V-001); Tm differs from JANAF' },
   Si: { cpS: 20.000, cpL: 27.196, dH: 86.187 - 35.979, status: 'checked (JANAF Si-001)' },
+  // Added 2026-12-28, all from the JANAF crystal-liquid tables (src/data/janafSolid.js); melting points are the CRC values of elements.js (JANAF's differ slightly).
+  Mg: { cpS: JANAF_SOLID.Mg.cpS298, cpL: JANAF_SOLID.Mg.cpL, dH: JANAF_SOLID.Mg.dHfus_kJmol, status: 'checked (JANAF Mg-001)' },
+  Ti: { cpS: JANAF_SOLID.Ti.cpS298, cpL: JANAF_SOLID.Ti.cpL, dH: JANAF_SOLID.Ti.dHfus_kJmol, status: 'checked (JANAF Ti-001); alpha-beta transition enthalpy included in the solid table' },
+  Co: { cpS: JANAF_SOLID.Co.cpS298, cpL: JANAF_SOLID.Co.cpL, dH: JANAF_SOLID.Co.dHfus_kJmol, status: 'checked (JANAF Co-001); hcp-fcc and Curie effects as in the table' },
+  Zr: { cpS: JANAF_SOLID.Zr.cpS298, cpL: JANAF_SOLID.Zr.cpL, dH: JANAF_SOLID.Zr.dHfus_kJmol, status: 'checked (JANAF Zr-001); alpha-beta transition included' },
+  Ta: { cpS: JANAF_SOLID.Ta.cpS298, cpL: JANAF_SOLID.Ta.cpL, dH: JANAF_SOLID.Ta.dHfus_kJmol, status: 'checked (JANAF Ta-001)' },
+  W: { cpS: JANAF_SOLID.W.cpS298, cpL: JANAF_SOLID.W.cpL, dH: JANAF_SOLID.W.dHfus_kJmol, status: 'checked (JANAF W-001)' },
 };
 
 export function pureMaterial(symbol) {
@@ -85,6 +107,8 @@ export function pureMaterial(symbol) {
     cpSolid_kJkgK: { [symbol]: d.cpS / M },
     cpLiquid_kJkgK: { [symbol]: cpL / M },
     latent_kJkg: { [symbol]: d.dH * 1000 / M },
+    // solid enthalpy relative to 25 C from the JANAF tables (kJ/kg); temperatures in C
+    hSolidTable: JANAF_SOLID[symbol] ? { TC: JANAF_SOLID[symbol].H.map(([T]) => T - 273.15), H: JANAF_SOLID[symbol].H.map(([, h]) => (h * 1000) / M - (0)) } : null,
     status: d.cpL === null ? `${d.status}; liquid cp assumed 3.8 R` : d.status,
   };
 }
@@ -108,7 +132,7 @@ export function cuZnMaterial() {
     A: 'Cu', B: 'Zn',
     table: CUZN.table,
     xMax: CUZN.xMax,
-    cpSolid_kJkgK: { Cu: cu.cpSolid_kJkgK.Cu, Zn: zn.cpSolid_kJkgK.Zn },
+    cpSolid_kJkgK: { Cu: meanCpSolidKJkgK('Cu', 1190), Zn: meanCpSolidKJkgK('Zn', 1190) },   // mean over 298 K to about the brass solidus (JANAF; Zn extended with its last slope)
     cpLiquid_kJkgK: { Cu: cu.cpLiquid_kJkgK.Cu, Zn: zn.cpLiquid_kJkgK.Zn },
     latent_kJkg: { Cu: cu.latent_kJkg.Cu, Zn: zn.latent_kJkg.Zn },
     status: `liquidus/solidus ${CUZN.status}; Cu and Zn heat values from JANAF; mixing enthalpy ignored`,
@@ -125,7 +149,7 @@ export function cuSnMaterial() {
     A: 'Cu', B: 'Sn',
     table: CUSN.table,
     xMax: CUSN.xMax,
-    cpSolid_kJkgK: { Cu: cu.cpSolid_kJkgK.Cu, Sn: sn.cpSolid_kJkgK.Sn },
+    cpSolid_kJkgK: { Cu: meanCpSolidKJkgK('Cu', 1070), Sn: sn.cpSolid_kJkgK.Sn },   // Cu: mean over 298 K to about the bronze solidus (JANAF); Sn: constant (no JANAF table)
     cpLiquid_kJkgK: { Cu: cu.cpLiquid_kJkgK.Cu, Sn: sn.cpLiquid_kJkgK.Sn },
     latent_kJkg: { Cu: cu.latent_kJkg.Cu, Sn: sn.latent_kJkg.Sn },
     status: `liquidus/solidus ${CUSN.status}; Cu from JANAF, Sn partly checked; mixing enthalpy ignored`,
@@ -176,7 +200,19 @@ function breakpoints(mat, x) {
 }
 
 // Solid sensible enthalpy above 25 C (kJ/kg), linear cp.
-function hSolid(mat, TC, x) { return cpSolid(mat, x) * (TC - 25); }
+function tableH(tab, TC) {   // piecewise-linear enthalpy (kJ/kg) at TC, extended with the last slope above the table
+  const { TC: T, H } = tab, n = T.length;
+  if (TC < T[0]) return H[0] + ((H[1] - H[0]) / (T[1] - T[0])) * (TC - T[0]);   // below the first row (25 C): first slope
+  for (let i = 0; i < n - 1; i++) if (TC >= T[i] && TC < T[i + 1] && T[i + 1] > T[i]) return H[i] + ((H[i + 1] - H[i]) * (TC - T[i])) / (T[i + 1] - T[i]);
+  return H[n - 1] + ((H[n - 1] - H[n - 2]) / (T[n - 1] - T[n - 2])) * (TC - T[n - 1]);
+}
+function tableT(tab, Hq) {   // inverse: monotone non-decreasing H(T); on a jump the lower temperature is returned until the jump is paid
+  const { TC: T, H } = tab, n = T.length;
+  if (Hq < H[0]) return T[0] + ((Hq - H[0]) * (T[1] - T[0])) / (H[1] - H[0]);
+  for (let i = 0; i < n - 1; i++) if (Hq >= H[i] && Hq < H[i + 1]) return T[i] + ((T[i + 1] - T[i]) * (Hq - H[i])) / (H[i + 1] - H[i]);
+  return T[n - 1] + ((Hq - H[n - 1]) * (T[n - 1] - T[n - 2])) / (H[n - 1] - H[n - 2]);
+}
+function hSolid(mat, TC, x) { return mat.hSolidTable ? tableH(mat.hSolidTable, TC) : cpSolid(mat, x) * (TC - 25); }
 
 export function enthalpyFromT(mat, TC, x) {
   if (mat.kind === 'feC') return feEnthalpy(TC, x);
@@ -191,7 +227,7 @@ export function temperatureFromEnthalpy(mat, H, x) {
   if (mat.kind === 'feC') return feTemperature(H, x);
   const { Ts, TL } = breakpoints(mat, x);
   const H1 = hSolid(mat, Ts, x), L = latent(mat, x);
-  if (H <= H1) return 25 + H / cpSolid(mat, x);
+  if (H <= H1) return mat.hSolidTable ? tableT(mat.hSolidTable, H) : 25 + H / cpSolid(mat, x);
   if (H < H1 + L) return TL === Ts ? Ts : Ts + (H - H1) * (TL - Ts) / L;
   return TL + (H - H1 - L) / cpLiquid(mat, x);
 }
