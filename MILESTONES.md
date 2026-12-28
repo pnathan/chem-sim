@@ -398,3 +398,8 @@ Reference values for Cp and the heat of fusion are the NIST-JANAF numbers parsed
   Pure-liquid vs solid: molar volume +4.5-4.8 % on melting (measured about +2.6 %); energy difference 38-41 meV/atom at 460-550 K (measured heat of fusion 7.03 kJ/mol = 73 meV/atom, so the potential's latent heat is about half: PE difference excludes the kinetic/PV terms but the gap is real).
 - First attempt of the coexistence run was invalid (region given in lattice units, melt group empty; all atoms frozen): rerun after the fix; the earlier numbers are discarded.
 - No Cu-Sn MEAM file was found, so bronze remains thermodynamics-only.
+- Second tin potential, Etesami, Baskes, Laradji, Asadi 2018 (Pb-Sn MEAM, NIST entry 2018--Etesami-S-A-Baskes-M-I-Laradji-M-Asadi-E--Pb-Sn; library file needed integer formatting of two fields), same LAMMPS set-up, 2016 atoms, 100 ps:
+  Structures: beta-tin a 5.914 / c 3.237 A (+1.4 / +1.8 %), E -3.091 eV; diamond alpha-Sn -3.209 eV, i.e. alpha 118 meV/atom BELOW beta (the measured gap is about 22 meV: alpha too stable).
+  Melting: liquid fraction at 460 K 0.59 -> 0.03 (crystal grows), 500 K 0.57 -> 0.23 (grows), 540 K 0.60 -> 0.51 (stationary), 580 K 0.67 -> 1.02 (melts). Tm about 540-560 K against 505 K: +7 to +11 % (borderline; the Ko 2018 potential gave -21 %).
+  Volume change on melting +2.3 to +2.5 % (measured about +2.6 %: good). Potential-energy difference 41-44 meV/atom against the measured heat of fusion 73 meV/atom (7.03 kJ/mol): about -40 %, so the latent heat is too small for both potentials.
+  This potential covers Pb as well, so Sn-Pb solder atomistics are possible; not run yet. Scripts: scripts/lammps/sn_coexistence_etesami.py.
