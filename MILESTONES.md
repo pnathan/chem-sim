@@ -337,3 +337,21 @@ Reference values for Cp and the heat of fusion are the NIST-JANAF numbers parsed
   Applied when the charge is reset (like the carbon slider). Unavailable cases (Mo Ae1 artefact cells, closed gamma loop) and out-of-range cases (cast irons) fall back to no shift with a stated reason on the page.
 - Size of the effect (0.4 wt% C): 1 wt% Mn: Ae1 -24, Ae3 -21, solidus -7, liquidus -5 K; 3 wt% Mn + 3 wt% Ni: Ae1 -180, Ae3 -113, solidus -34, liquidus -20 K. V and Cu still act on the Andrews readouts only; no element changes the kinetics (measured kinetics exist only for plain 0.85 wt% C steel) or the heat capacity.
 - Tests: tests/alloyDiagram.test.mjs (identity without alloy, enthalpy round trip with shifts, monotone map, consistent melt fraction, fallbacks, state propagation). Not independently validated: the underlying shifts are checked only against measured liquidus depressions and one measured Ac1/Ac3 pair (see above).
+
+### Solders and tin from the NIST solder database (CALPHAD; Kattner), 2026-12-28
+- The database (http://www.metallurgy.nist.gov/phase/solder/solder.tdb, last updated 2017; elements Ag Bi Cu Pb Sb Sn) evaluated with pycalphad (scripts/calphad/solder_check.py). Computed solidus / liquidus (C) against RECALLED measured values (datasheet-type; not re-verified here):
+| Alloy | Computed | Measured (recalled) | Difference |
+|---|---|---|---|
+| Sn-37Pb eutectic | 182.3 / 183.2 | 183 | within 1 C |
+| Sn-3.5Ag eutectic | 220.3 / 220.9 | 221 | within 1 C |
+| Sn-0.7Cu eutectic | 226.9 / 228.0 | 227 | within 1 C |
+| Sn-58Bi eutectic | 138.8 / 141.3 | 139 | solidus -0.2, liquidus +2.3 |
+| SAC305 (Sn-3Ag-0.5Cu) | 215.9 / 219.9 | 217 / 220 | solidus -1.1, liquidus -0.1 |
+| SAC405 (Sn-4Ag-0.5Cu) | 215.9 / 223.5 | 217 / 220 | solidus -1.1, liquidus +3.5 |
+| 60Sn-40Pb | 182.3 / 188.4 | 183 / 191 | -0.7 / -2.6 |
+| 37Sn-63Pb | 182.3 / 240.8 | 183 / 247 | -0.7 / -6 |
+| Sn-5Sb | 240.3 / 243.8 | 232 / 240 | +8 / +4 (my recalled reference is uncertain; the Sn-Sb peritectic is near 246) |
+  (An earlier version of the script mislabelled two Sn-Pb cases; the labels were corrected before these numbers were recorded.)
+- Pure-element data for Sn, Ag, Bi, Sb: SGTE functions inside the same database give H(T), heat of fusion, Cp(298) and liquid Cp (scripts/calphad/pure_sgte.py). METHOD CHECK against JANAF: Cu heat of fusion 13.27 vs 13.14 kJ/mol (+1 %), Pb 4.775 vs 4.774; Cp(298) 24.45 vs 24.44 and 26.84 vs 26.84; Tm 1357.77 and 600.61 K exact.
+  Tin is now fully checked (Tm 505.07 K vs NIST WebBook 505.11 and the SRM 741a plateau 231.928 C; heat of fusion 7.03 kJ/mol; liquid Cp 29.54 J/mol/K, replacing the earlier unchecked 30.3).
+- Bench: pure Sn, Ag, Bi, Sb added (H(T) tables from SGTE), and four lead-free solder systems (Sn-Ag, Sn-Cu, Sn-Bi, Sn-Sb, tin-rich side) with liquidus/solidus tables from the database. These are thermodynamic calculations validated at the eutectics above; mixing enthalpy is ignored in the heat values and no measured cooling curve exists.

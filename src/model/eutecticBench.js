@@ -9,6 +9,10 @@
 import { SYSTEMS } from '../data/systems.js';
 import { ELEMENTS } from '../data/elements.js';
 import { JANAF_SOLID } from '../data/janafSolid.js';
+import { SGTE_SOLID } from '../data/sgteSolid.js';
+import { SOLDER_TABLES } from '../data/solderTables.js';
+// Solid-enthalpy tables: JANAF for most metals, SGTE (via the NIST solder database) for Sn, Ag, Bi, Sb where no JANAF table was reachable.
+const SOLID_TABLES = { ...JANAF_SOLID, ...SGTE_SOLID };
 import { CUZN } from '../data/cuZnLiquidus.js';
 import { CUSN } from '../data/cuSnLiquidus.js';
 import { enthalpyFromT as feEnthalpy, temperatureFromEnthalpy as feTemperature } from './furnace.js';
@@ -27,7 +31,7 @@ const SIGMA = 5.670374419e-8;
 // Solid enthalpy from the JANAF tables: H(T) - H(298.15 K) in kJ/mol by piecewise-linear interpolation (rows at solid-solid transitions appear twice, giving the jump); beyond the last
 // row the final slope is extended. meanCpSolidKJkgK(sym, T2) is the mean heat capacity from 298.15 K to T2 (kelvin), used by alloys built from pure components.
 function janafH(sym, TK) {
-  const rows = JANAF_SOLID[sym].H;
+  const rows = SOLID_TABLES[sym].H;
   if (TK <= rows[0][0]) return 0;
   for (let i = 0; i < rows.length - 1; i++) {
     const [T0, H0] = rows[i], [T1, H1] = rows[i + 1];
@@ -42,9 +46,9 @@ export const SNPB_MATERIAL = {
   name: 'Sn-Pb',
   kind: 'eutectic',
   system: 'SnPb',
-  cpSolid_kJkgK: { Sn: 0.227, Pb: meanCpSolidKJkgK('Pb', 456) },   // Sn: constant (no JANAF table); Pb: mean over 298-456 K from JANAF
-  cpLiquid_kJkgK: { Sn: 0.255, Pb: 0.1478 },   // Sn liquid: unchecked
-  latent_kJkg: { Sn: 59.0, Pb: 23.0 },
+  cpSolid_kJkgK: { Sn: meanCpSolidKJkgK('Sn', 456), Pb: meanCpSolidKJkgK('Pb', 456) },   // mean over 298-456 K: Sn from SGTE, Pb from JANAF
+  cpLiquid_kJkgK: { Sn: 0.2488, Pb: 0.1478 },   // Sn liquid Cp from SGTE (29.54 J/mol/K)
+  latent_kJkg: { Sn: 59.22, Pb: 23.0 },
   status: 'partly-checked',
 };
 
@@ -77,7 +81,11 @@ const PURE_DATA = {
   Zn: { cpS: 25.387, cpL: 31.380, dH: 18.147 - 10.825, status: 'checked (JANAF Zn-001)' },
   // Sn: JANAF has no Sn-001..010 table (404). NIST WebBook confirms the melting point only (505.11 K) and S(298) = 51.18 J/(mol K);
   // cp and heat of fusion are from WebElements (secondary, citing NBS). Liquid cp 30.3 is recalled, unchecked.
-  Sn: { cpS: 27.0, cpL: 30.3, dH: 7.03, status: 'partly-checked (cp, fusion: WebElements secondary; Tm: NIST WebBook)' },
+  // Sn: now from the SGTE pure-element data in the NIST solder database (method checked against JANAF for Cu and Pb); Tm 505.07 K agrees with the NIST WebBook 505.11 K, fusion 7.03 kJ/mol with WebElements.
+  Sn: { cpS: SGTE_SOLID.Sn.cpS298, cpL: SGTE_SOLID.Sn.cpL, dH: SGTE_SOLID.Sn.dHfus_kJmol, status: 'checked (SGTE via the NIST solder database; method validated against JANAF for Cu and Pb)' },
+  Ag: { cpS: SGTE_SOLID.Ag.cpS298, cpL: SGTE_SOLID.Ag.cpL, dH: SGTE_SOLID.Ag.dHfus_kJmol, status: 'checked (SGTE via the NIST solder database)' },
+  Bi: { cpS: SGTE_SOLID.Bi.cpS298, cpL: SGTE_SOLID.Bi.cpL, dH: SGTE_SOLID.Bi.dHfus_kJmol, status: 'checked (SGTE via the NIST solder database)' },
+  Sb: { cpS: SGTE_SOLID.Sb.cpS298, cpL: SGTE_SOLID.Sb.cpL, dH: SGTE_SOLID.Sb.dHfus_kJmol, status: 'checked (SGTE via the NIST solder database)' },
   Pb: { cpS: 26.836, cpL: 30.627, dH: 4.774, status: 'checked (JANAF excerpts)' },
   Ni: { cpS: 25.987, cpL: 38.911, dH: 64.516 - 47.361, status: 'checked (JANAF Ni-001)' },
   Cr: { cpS: 23.434, cpL: 39.330, dH: 88.558 - 68.056, status: 'checked (JANAF Cr-001); Tm differs from JANAF' },
@@ -108,7 +116,7 @@ export function pureMaterial(symbol) {
     cpLiquid_kJkgK: { [symbol]: cpL / M },
     latent_kJkg: { [symbol]: d.dH * 1000 / M },
     // solid enthalpy relative to 25 C from the JANAF tables (kJ/kg); temperatures in C
-    hSolidTable: JANAF_SOLID[symbol] ? { TC: JANAF_SOLID[symbol].H.map(([T]) => T - 273.15), H: JANAF_SOLID[symbol].H.map(([, h]) => (h * 1000) / M - (0)) } : null,
+    hSolidTable: SOLID_TABLES[symbol] ? { TC: SOLID_TABLES[symbol].H.map(([T]) => T - 273.15), H: SOLID_TABLES[symbol].H.map(([, h]) => (h * 1000) / M - (0)) } : null,
     status: d.cpL === null ? `${d.status}; liquid cp assumed 3.8 R` : d.status,
   };
 }
@@ -260,3 +268,17 @@ export function liquidFractionFromEnthalpy(mat, H, x) {
   if (H >= H1 + L) return 1;
   return (H - H1) / L;
 }
+
+// Lead-free solder binaries: liquidus and solidus from the NIST solder database (CALPHAD, Kattner; scripts/calphad/solder_tables.py), tin-rich side, x = wt% of the second element.
+// Heat values: composition-weighted from the pure-element tables (mixing enthalpy ignored). The melting window from the database is a thermodynamic CALCULATION (eutectics and ranges compared with recalled measured values in tests/solder.test.mjs).
+export function solderMaterial(B) {
+  const sn = pureMaterial('Sn'), b = pureMaterial(B), T = SOLDER_TABLES[B];
+  return {
+    name: `Sn-${B} (lead-free solder)`, kind: 'tabulated', A: 'Sn', B, table: T.table, xMax: T.xMax,
+    cpSolid_kJkgK: { Sn: meanCpSolidKJkgK('Sn', 450), [B]: meanCpSolidKJkgK(B, 450) },
+    cpLiquid_kJkgK: { Sn: sn.cpLiquid_kJkgK.Sn, [B]: b.cpLiquid_kJkgK[B] },
+    latent_kJkg: { Sn: sn.latent_kJkg.Sn, [B]: b.latent_kJkg[B] },
+    status: `liquidus/solidus from the NIST solder database (CALPHAD calculation); heat values from SGTE data; mixing enthalpy ignored`,
+  };
+}
+export const SOLDER_SYSTEMS = Object.keys(SOLDER_TABLES);

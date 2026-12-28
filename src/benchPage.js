@@ -1,6 +1,6 @@
 // Generic metal bench page: pure metals, Sn-Pb and Al-Si from src/model/eutecticBench.js.
 import {
-  SNPB_MATERIAL, ALSI_MATERIAL, pureMaterial, PURE_SYMBOLS, cuZnMaterial, cuSnMaterial, feCMaterial,
+  SNPB_MATERIAL, ALSI_MATERIAL, pureMaterial, PURE_SYMBOLS, cuZnMaterial, cuSnMaterial, feCMaterial, solderMaterial,
   enthalpyFromT, temperatureFromEnthalpy, step, DEFAULTS_SNPB, liquidFractionFromEnthalpy,
 } from './model/eutecticBench.js';
 import { SYSTEMS } from './data/systems.js';
@@ -26,6 +26,11 @@ MATERIALS['Al-Si'] = { mat: ALSI_MATERIAL, x0: 12.6, alloy: true, unit: 'wt% Si'
 MATERIALS['Cu-Zn'] = { mat: cuZnMaterial(), x0: 30, alloy: true, unit: 'wt% Zn', xMax: 37 };
 MATERIALS['Fe-C'] = { mat: feCMaterial(), x0: 0.4, alloy: true, unit: 'wt% C', xMax: 6.67 };
 MATERIALS['Cu-Sn'] = { mat: cuSnMaterial(), x0: 10, alloy: true, unit: 'wt% Sn', xMax: 14.3 };
+// Lead-free solders (tin-rich side) from the NIST solder database: x is wt% of the second element.
+MATERIALS['Sn-Ag'] = { mat: solderMaterial('Ag'), x0: 3.5, alloy: true, unit: 'wt% Ag', xMax: 10 };
+MATERIALS['Sn-Cu'] = { mat: solderMaterial('Cu'), x0: 0.7, alloy: true, unit: 'wt% Cu', xMax: 3 };
+MATERIALS['Sn-Bi'] = { mat: solderMaterial('Bi'), x0: 58, alloy: true, unit: 'wt% Bi', xMax: 90 };
+MATERIALS['Sn-Sb'] = { mat: solderMaterial('Sb'), x0: 5, alloy: true, unit: 'wt% Sb', xMax: 12 };
 
 const sel = $('mat');
 for (const k of Object.keys(MATERIALS)) {

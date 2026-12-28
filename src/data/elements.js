@@ -31,6 +31,10 @@ export const ELEMENTS = {
   Sn: { Z: 50, name: 'Tin',       mass_u: 118.71,  pauling: 1.96, Tm_K: 505.08, density_kgm3: 7310, rtStructure: 'beta-Sn (tetragonal)', a_pm: null },
   Pb: { Z: 82, name: 'Lead',      mass_u: 207.2,   pauling: 2.33, Tm_K: 600.61, density_kgm3: 11340, rtStructure: 'fcc', a_pm: 495.0 },
   // Added 2026-12-28 with their JANAF thermochemistry (src/data/janafSolid.js). Masses (IUPAC), Pauling values, melting points (CRC) and densities are RECALLED standard values, not re-verified here.
+  // Ag, Bi, Sb added 2026-12-28 (thermochemistry from SGTE data via the NIST solder database, src/data/sgteSolid.js). Masses (IUPAC), Pauling values, densities and structures are recalled standard values.
+  Ag: { Z: 47, name: 'Silver',     mass_u: 107.868, pauling: 1.93, Tm_K: 1234.93, density_kgm3: 10490, rtStructure: 'fcc', a_pm: 408.5 },
+  Bi: { Z: 83, name: 'Bismuth',    mass_u: 208.980, pauling: 2.02, Tm_K: 544.55,  density_kgm3: 9780,  rtStructure: 'rhombohedral', a_pm: null },
+  Sb: { Z: 51, name: 'Antimony',   mass_u: 121.760, pauling: 2.05, Tm_K: 903.78,  density_kgm3: 6697,  rtStructure: 'rhombohedral', a_pm: null },
   Mg: { Z: 12, name: 'Magnesium', mass_u: 24.305,  pauling: 1.31, Tm_K: 923.0,   density_kgm3: 1738,  rtStructure: 'hcp', a_pm: null },
   Ti: { Z: 22, name: 'Titanium',  mass_u: 47.867,  pauling: 1.54, Tm_K: 1941,    density_kgm3: 4506,  rtStructure: 'hcp', a_pm: null },
   Co: { Z: 27, name: 'Cobalt',    mass_u: 58.933,  pauling: 1.88, Tm_K: 1768,    density_kgm3: 8900,  rtStructure: 'hcp', a_pm: null },
