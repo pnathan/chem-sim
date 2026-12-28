@@ -97,3 +97,23 @@ export function diameter50(s, h, opts = {}) {
   return Math.sqrt(lo * hi);
 }
 export const IDEAL_H = () => 6e4;   // W/m2K: surface held at the bath temperature (Grossmann H -> infinity)
+
+// Diffusional products along a given cooling history [{t, TC}] (no heat-flow coupling): ferrite, pearlite, bainite fractions when the history reaches Ms (or the end), and the martensite fraction formed below Ms by
+// Koistinen-Marburger (beta 0.011 /K, Andrews Ms). Starts counting at Ae3 (Ae1 for the eutectoid and hypereutectoid).
+export function kvPath(samples, s, G = 7) {
+  const c = kvCritical(s), rates = kvRates(s, G), fe = Math.max(0, 1 - s.C / 0.77);
+  let X = 1e-9, XF = 0, XP = 0, XB = 0, Tend = samples[samples.length - 1].TC;
+  for (let i = 1; i < samples.length; i++) {
+    const a = samples[i - 1], b = samples[i], n = Math.max(1, Math.ceil(Math.abs(b.TC - a.TC) / 2));
+    for (let j = 0; j < n; j++) {
+      const T = a.TC + (b.TC - a.TC) * (j + 0.5) / n, dt = (b.t - a.t) / n;
+      if (T < c.Ms) { Tend = T; i = samples.length; break; }
+      const r = rates(T), w = X ** ((2 / 3) * (1 - X)) * (1 - X) ** ((2 / 3) * X) * dt;
+      const f = XF < fe ? r.F * w : 0, p = r.P * w, bb = r.B * w, tot = Math.min(0.999999 - X, f + p + bb), sc = f + p + bb > 0 ? tot / (f + p + bb) : 0;
+      XF += f * sc; XP += p * sc; XB += bb * sc; X += tot;
+    }
+  }
+  const final = samples[samples.length - 1].TC;
+  const mart = Math.max(0, (1 - X) * (1 - Math.exp(-0.011 * Math.max(0, c.Ms - final))));
+  return { ferrite: XF, pearlite: XP, bainite: XB, martensite: mart, retained: Math.max(0, 1 - X - mart), Ms: c.Ms, finalC: final };
+}

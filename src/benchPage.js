@@ -11,6 +11,7 @@ import { createMdView } from './render/mdView.js';
 import { createMartensiteView, MARTENSITE_MAX_WT } from './render/martensiteView.js';
 import { quenchReport, TTT_EUTECTOID } from './model/tttMeasured.js';
 import { QUENCHANTS, QUENCH_RUN_S, simulateQuench, effectiveH } from './model/quench.js';
+import { kvPath, diameter50, a255DI } from './model/hardenability.js';
 import { drawQuenchChart } from './render/quenchChart.js';
 import { MD_REGISTRY, MD_SYMBOLS, MD_NOT_OFFERED } from './data/mdRegistry.js';
 import { createPottsView } from './render/pottsView.js';
@@ -252,18 +253,20 @@ function quenchSummary(result, key, dia, T0, xx) {
     ? `Centre mean cooling rate 700 to 400 C: not reached within ${t[t.length - 1].toFixed(0)} s.`
     : `Centre mean cooling rate 700 to 400 C: ${(300 / (t400 - t700)).toFixed(1)} K/s.`);
   parts.push(`Grossmann severity H = ${effectiveH(key).grossmannH_per_inch.toFixed(2)} per inch.`);
-  if (Math.abs(xx - 0.85) <= 0.1) {
+  // Kinetics: Kirkaldy-Venugopalan rate law for ferrite / pearlite / bainite along the plotted curve, plus Koistinen-Marburger martensite below Ms (src/model/hardenability.js).
+  // A plain-carbon steel with 0.75 wt% Mn and 0.25 wt% Si, ASTM grain size 7, is ASSUMED (the page has no alloy sliders for the quench).
+  const comp = { C: Math.min(xx, 1.0), Mn: 0.75, Si: 0.25, Ni: 0, Cr: 0, Mo: 0 };
+  if (xx >= 0.1 && xx <= 1.0) {
     for (const [name, arr] of [['surface', surface], ['centre', center]]) {
-      const q = quenchReport(t.map((tt, i) => ({ t: tt, TC: arr[i] })));
-      parts.push(q.state === 'pearlite' ? `Measured kinetics, ${name}: pearlite started at ${q.TC.toFixed(0)} C after ${q.t.toFixed(1)} s.`
-        : q.state === 'martensite' ? `Measured kinetics, ${name}: about ${(100 * q.fraction).toFixed(0)} % martensite at its final temperature (${q.nowC.toFixed(0)} C).`
-        : q.state === 'austenite' ? `Measured kinetics, ${name}: austenite, no pearlite yet.`
-        : `Measured kinetics, ${name}: not cooled below 727 C.`);
+      const k = kvPath(t.map((tt, i) => ({ t: tt, TC: arr[i] })), comp);
+      parts.push(`Kinetics, ${name}: ${(100 * k.martensite).toFixed(0)} % martensite, ${(100 * k.pearlite).toFixed(0)} % pearlite, ${(100 * k.bainite).toFixed(0)} % bainite, ${(100 * k.ferrite).toFixed(0)} % ferrite, ${(100 * k.retained).toFixed(0)} % retained austenite.`);
     }
+    const Qb = QUENCHANTS[key];
+    parts.push(`In this bath a bar of this steel is half martensite at the centre up to about ${diameter50(comp, (Ts) => Qb.h(Ts, Qb.TmediumC), { Tbath: Qb.TmediumC }).toFixed(0)} mm (50 % martensite criterion, latent heat and phase-dependent conductivity included; the plotted curve below omits the transformation heat); ideal quench ${diameter50(comp, () => 6e4).toFixed(0)} mm, ASTM A255 factor method ${a255DI(comp).toFixed(0)} mm.`);
   } else {
-    parts.push('No measured transformation kinetics for this carbon content in this simulator; cooling curves only.');
+    parts.push('No kinetics for this carbon content (valid 0.1-1.0 wt% C); cooling curves only.');
   }
-  parts.push('Heat-transfer coefficients are typical literature curves scaled to textbook Grossmann severities, not a measurement of your bath. Near the critical cooling rate (about 43 K/s through the nose, from the measured anchors) the outcome is sensitive to those coefficients and skin and core can even swap order; treat borderline cases as uncertain.');
+  parts.push('Heat-transfer coefficients are typical literature curves scaled to textbook Grossmann severities, not a measurement of your bath. Our measured water h(T) (Hasan et al. 2011, read off a plot) is about 40 % higher at 600 C than this curve. Kinetics constants are recalled, validated only against the ASTM A255 hardenability formula (within about 20 % for 1045-1080 steels); borderline cases are uncertain and skin and core can swap order.');
   return parts.join(' ');
 }
 $('qGo').addEventListener('click', () => {
