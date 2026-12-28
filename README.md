@@ -133,6 +133,6 @@ Alloy heat values are composition-weighted from the pure metals; the enthalpy of
 3. A paraequilibrium option for the CALPHAD critical temperatures (measured Ac1/Ac3 of a Mn steel sit well above the full-equilibrium values).
 4. An austenite-capable iron potential, and atomistic models for tin, solder and bronze (MEAM engine).
 5. Grain-boundary mobility from molecular dynamics, so the grain view stops using assumed constants.
-6. Alloy elements as simulated bench inputs instead of readouts.
+6. Alloy elements beyond Mn, Cr, Ni, Si, Mo (and their effect on kinetics, heat capacity and the bench page) as simulated inputs; the furnace page now applies the five CALPHAD-covered elements to the melting window.
 
 See `MILESTONES.md` for every measured check, its source and its failures.

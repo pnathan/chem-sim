@@ -10,6 +10,7 @@ import { materialState } from './model/materialState.js';
 import { createColonyView } from './render/colonyView.js';
 import { msAndrews, ae3Andrews } from './model/steelAlloy.js';
 import { criticalTemperatures } from './model/steelCalphad.js';
+import { alloyMapping } from './model/alloyDiagram.js';
 
 const SIM_DT = 0.05;          // s, explicit Euler step (thermal time constant ~30 s)
 const MAX_STEPS_PER_FRAME = 600;
@@ -34,7 +35,9 @@ const hist = [];   // {t, TC} samples for the cooling-rate estimate
 const qC = new URLSearchParams(location.search).get('C');
 if (qC !== null && !Number.isNaN(Number(qC))) el.carbon.value = String(Math.min(6.67, Math.max(0, Number(qC))));
 let x = Number(el.carbon.value);
-let state = initialState(x, 25);
+const alloyNow = () => ({ Mn: Number($('mn').value), Cr: Number($('cr').value), Ni: Number($('ni').value), Si: Number($('si').value), Mo: Number($('mo').value) });
+let amap = alloyMapping(x, alloyNow());
+let state = initialState(x, 25, amap.shift);
 let paused = false;
 
 const PHASE_COLOURS = {
@@ -50,7 +53,9 @@ const LATTICE_TEXT = {
 
 function reset() {
   x = Number(el.carbon.value);
-  state = initialState(x, 25);
+  amap = alloyMapping(x, alloyNow());
+  state = initialState(x, 25, amap.shift);
+  $('alloyNote').textContent = amap.note;
   diagram.clearTrail();
 }
 
@@ -60,8 +65,8 @@ function fmtTime(s) {
 }
 
 function derive() {
-  const TC = temperatureFromEnthalpy(state.H, x);
-  const eq = equilibrium(x, TC);
+  const TC = temperatureFromEnthalpy(state.H, x, state.shift);
+  const eq = equilibrium(x, amap.toDiagram(TC));
   const liquid = eq.phases.find((p) => p.name === 'liquid')?.fraction ?? 0;
   const pnet = netPowerW(state, Number(el.power.value), DEFAULTS);
   return { TC, eq, liquid, pnet };

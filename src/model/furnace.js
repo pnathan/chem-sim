@@ -45,23 +45,23 @@ function hSolid(TC) { return solidEnthalpyKJkg(TC); }
 function tSolidFromH(H) { return solidTemperatureC(H); }
 
 // Breakpoints for a composition x (wt% C).
-function breakpoints(x) {
-  const Ts = solidusT(x), TL = liquidusT(x);
+function breakpoints(x, shift = null) {
+  const Ts = solidusT(x) + (shift ? shift.dTs : 0), TL = liquidusT(x) + (shift ? shift.dTL : 0);   // shift: alloy-element effect on the melting window (CALPHAD), kelvin
   const H1 = hSolid(Ts);
   return { Ts, TL, H1, H2: H1 + IRON.latentFusion_kJkg };
 }
 
 // Specific enthalpy (kJ/kg, zero at 25 C) at temperature TC for composition x.
-export function enthalpyFromT(TC, x) {
-  const w = breakpoints(x);
+export function enthalpyFromT(TC, x, shift = null) {
+  const w = breakpoints(x, shift);
   if (TC <= w.Ts) return hSolid(TC);
   if (TC < w.TL) return w.H1 + IRON.latentFusion_kJkg * (TC - w.Ts) / (w.TL - w.Ts);
   return w.H2 + IRON.cpLiquid_kJkgK * (TC - w.TL);
 }
 
 // Temperature (C) for specific enthalpy H (kJ/kg) and composition x.
-export function temperatureFromEnthalpy(H, x) {
-  const w = breakpoints(x);
+export function temperatureFromEnthalpy(H, x, shift = null) {
+  const w = breakpoints(x, shift);
   if (H <= w.H1) return tSolidFromH(H);
   if (H < w.H2) {
     if (w.TL === w.Ts) return w.Ts; // pure metal: plateau at the melting point
@@ -72,7 +72,7 @@ export function temperatureFromEnthalpy(H, x) {
 
 // Net power into the charge, W, given electrode power in kW.
 export function netPowerW(state, P_kW, p = DEFAULTS) {
-  const TK = temperatureFromEnthalpy(state.H, state.x) + KELVIN;
+  const TK = temperatureFromEnthalpy(state.H, state.x, state.shift) + KELVIN;
   // NOTE: p.wallT_K and TK are both in kelvin; TC is only converted here.
   const Pin = p.coupling * P_kW * 1000;
   const Prad = p.emissivity * SIGMA * p.area_m2 * (TK ** 4 - p.wallT_K ** 4);
@@ -87,10 +87,10 @@ export function step(state, P_kW, dt, p = DEFAULTS) {
   const Pnet = netPowerW(state, P_kW, p);
   // W / kg = J/(kg s) = 1e-3 kJ/(kg s)
   const dH = (Pnet / p.chargeMass_kg) * 1e-3 * dt;
-  return { t: state.t + dt, H: state.H + dH, x: state.x };
+  return { t: state.t + dt, H: state.H + dH, x: state.x, shift: state.shift };
 }
 
 // Initial state for a charge at temperature TC (default ambient 25 C).
-export function initialState(x, TC = 25) {
-  return { t: 0, H: enthalpyFromT(TC, x), x };
+export function initialState(x, TC = 25, shift = null) {
+  return { t: 0, H: enthalpyFromT(TC, x, shift), x, shift };
 }
