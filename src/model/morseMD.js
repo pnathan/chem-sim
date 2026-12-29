@@ -19,20 +19,22 @@ export function mulberry(seed) {
 function gauss(rnd) { const u = Math.max(1e-12, rnd()), v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
 
 export class MorseMD {
-  constructor({ pot = MORSE_CU, cells = 4, nx = cells, ny = cells, nz = cells, a = pot.a0, T = 300, seed = 1, structure = 'fcc' } = {}) {
+  constructor({ pot = MORSE_CU, cells = 4, nx = cells, ny = cells, nz = cells, a = pot.a0, T = 300, seed = 1, structure = 'fcc', ca = 1.633 } = {}) {
     this.pot = pot;
     this.rnd = mulberry(seed);
-    const basis = structure === 'bcc' ? [[0, 0, 0], [0.5, 0.5, 0.5]] : [[0, 0, 0], [0.5, 0.5, 0], [0.5, 0, 0.5], [0, 0.5, 0.5]];
+    // hcp: orthorhombic 4-atom cell a x a sqrt3 x c (c = ca a), the same cell used for the LAMMPS runs
+    const basis = structure === 'bcc' ? [[0, 0, 0], [0.5, 0.5, 0.5]] : structure === 'hcp' ? [[0, 0, 0], [0.5, 0.5, 0], [0.5, 5 / 6, 0.5], [0, 1 / 3, 0.5]] : [[0, 0, 0], [0.5, 0.5, 0], [0.5, 0, 0.5], [0, 0.5, 0.5]];
+    const sy = structure === 'hcp' ? Math.sqrt(3) : 1, sz = structure === 'hcp' ? ca : 1;
     const n = basis.length * nx * ny * nz;
     this.n = n;
-    this.Lx = nx * a; this.Ly = ny * a; this.Lz = nz * a;
+    this.Lx = nx * a; this.Ly = ny * a * sy; this.Lz = nz * a * sz;
     this.x = new Float64Array(n * 3); this.v = new Float64Array(n * 3); this.f = new Float64Array(n * 3);
     this.x0 = new Float64Array(n * 3);   // unwrapped reference for the MSD
     this.disp = new Float64Array(n * 3); // unwrapped displacement from the start
     this.mass = new Float64Array(n).fill(pot.mass);   // per-atom mass (amu); alloys overwrite entries
     let i = 0;
     for (let ix = 0; ix < nx; ix++) for (let iy = 0; iy < ny; iy++) for (let iz = 0; iz < nz; iz++) for (const b of basis) {
-      this.x[3 * i] = (ix + b[0]) * a; this.x[3 * i + 1] = (iy + b[1]) * a; this.x[3 * i + 2] = (iz + b[2]) * a; i++;
+      this.x[3 * i] = (ix + b[0]) * a; this.x[3 * i + 1] = (iy + b[1]) * a * sy; this.x[3 * i + 2] = (iz + b[2]) * a * sz; i++;
     }
     this.x0.set(this.x);
     this.eShift = this.pairE(pot.rc, true);

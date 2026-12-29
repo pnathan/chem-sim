@@ -7,6 +7,9 @@ export const MD_REGISTRY = {
   Cu: { source: 'eam-cu', label: 'Mishin et al. 2001 EAM (NIST)', TmModel: [1275, 1400], TmReal: 1358 },
   Al: { source: 'eam-al', label: 'Mendelev et al. 2008 EAM (NIST)', TmModel: [900, 970], TmReal: 933.5 },
   Fe: { source: 'eam-fe', label: 'Mendelev et al. 2003 #5 EAM (NIST), bcc only', TmModel: [1900, 2000], TmReal: 1811 },
+  'Fe-gamma': { source: 'meyer-entel-fcc', label: 'Meyer-Entel 1998 EAM started as fcc (austenite)', TmModel: [0, 0], TmReal: 1811, qualitative: true },
+  Mg: { source: 'eam-mg', label: 'Sun, Mendelev et al. 2006 EAM (NIST), hcp', TmModel: [876, 969], TmReal: 923 },
+  Co: { source: 'zhou', label: 'Zhou et al. 2004 EAM (NIST), hcp', TmModel: [1590, 1803], TmReal: 1768 },
   Ni: { source: 'zhou', label: 'Zhou et al. 2004 EAM (NIST)', TmModel: [1469, 1520], TmReal: 1728 },
   Pb: { source: 'zhou', label: 'Zhou et al. 2004 EAM (NIST)', TmModel: [631, 691], TmReal: 600.6 },
   Ag: { source: 'zhou', label: 'Zhou et al. 2004 EAM (NIST)', TmModel: [1050, 1173], TmReal: 1235 },
@@ -15,13 +18,16 @@ export const MD_REGISTRY = {
   Ta: { source: 'zhou', label: 'Zhou et al. 2004 EAM (NIST)', TmModel: [3125, 3455], TmReal: 3290 },
 };
 export const MD_NOT_OFFERED = {
-  Pt: 'Zhou potential melts below its lowest tested temperature (< 1735 K vs 2041 K): no bracket',
-  Mo: 'Zhou potential still crystalline at 3330 K (measured 2896 K): no upper bracket',
-  W: 'Zhou potential still crystalline at 4250 K (measured 3695 K): no upper bracket',
+  Pt: 'Zhou potential melts about 25 % low (LAMMPS coexistence: solid at 0.70 x, liquid at 0.82 x the measured 2041 K)',
+  Mo: 'Zhou potential melts at least 25 % HIGH (LAMMPS coexistence with the energy-based liquid fraction: the slab is entirely crystalline after 10 ps at 1.25 x the measured 2896 K); exact value not found',
+  W: 'Zhou potential melts at least 25 % HIGH (same test as Mo, 1.25 x the measured 3695 K); exact value not found',
+  Ti: 'hcp: engine builds fcc and bcc only; Zhou potential melts about 16 % low (LAMMPS: solid at 0.78 x, liquid at 0.90 x of 1941 K; the hcp-only structure count cannot tell melting from the alpha-beta transformation, so treat as uncertain)',
+  Zr: 'hcp: engine builds fcc and bcc only; Zhou potential melts about 16 % low (LAMMPS: solid at 0.78 x, liquid at 0.90 x of 2128 K)',
   Zn: 'no tested potential (Zn is hcp; the engine builds fcc and bcc only)',
-  Sn: 'MEAM potentials only; engine not built',
+  Sn: 'MEAM potentials only (LAMMPS tests in MILESTONES.md); the JS engine has no MEAM',
 };
 for (const [sym, e] of Object.entries(MD_REGISTRY)) {
+  if (e.qualitative) { e.TmMid = 0; e.errPct = 0; e.ratio = 1; e.flag = false; continue; }   // no melting bracket: shown at the bench temperature, lattice only
   const mid = (e.TmModel[0] + e.TmModel[1]) / 2;
   e.TmMid = mid; e.errPct = 100 * (mid / e.TmReal - 1);
   e.ratio = Math.abs(e.errPct) < 2 ? 1 : mid / e.TmReal;

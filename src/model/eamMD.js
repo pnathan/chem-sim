@@ -10,6 +10,7 @@ import { MorseMD } from './morseMD.js';
 // Parse a LAMMPS setfl file with any number of elements. Returns { elements: [{symbol, Z, mass, a0, lattice, F, f}], phi, Nrho, drho, Nr, dr, cutoff }
 // where phi[i][j] (j <= i, also mirrored) is r*phi_ij(r) on the r grid. For a single-element file the legacy fields mass, a0, F, f, rphi are also set.
 const FALLBACK_A0 = { Cu: 3.615 };
+const HCP_CA = { Mg: 1.624, Co: 1.623, Ti: 1.587, Zr: 1.593 };   // measured room-temperature c/a
 const ROOM_TEMP_STRUCTURE = { Cu: 'fcc', Ag: 'fcc', Au: 'fcc', Ni: 'fcc', Pd: 'fcc', Pt: 'fcc', Al: 'fcc', Pb: 'fcc', Fe: 'bcc', Mo: 'bcc', Ta: 'bcc', W: 'bcc', Mg: 'hcp', Co: 'hcp', Ti: 'hcp', Zr: 'hcp' };
 // Parse a LAMMPS single-element "funcfl" file (pair_style eam): F(rho), the effective charge Z(r) and the density rho(r) on uniform grids. The pair potential is
 // phi(r) = 27.2 * 0.529 * Z(r)^2 / r (eV, Hartree and Bohr conversions of the format), so r*phi = 27.2 * 0.529 * Z^2. Returns the same structure as parseSetfl.
@@ -55,6 +56,8 @@ export function parseSetfl(text, { fs = false } = {}) {
   // a_fcc * sqrt(2/3) (nearest-neighbour distance a sqrt3 / 2). Checked: Fe 3.5101 -> 2.866 A, and E(a) has its minimum there.
   for (const e of elements) if (!e.a0 && FALLBACK_A0[e.symbol]) e.a0 = FALLBACK_A0[e.symbol];   // some files leave the header lattice constant 0
   for (const e of elements) if (ROOM_TEMP_STRUCTURE[e.symbol]) { if (ROOM_TEMP_STRUCTURE[e.symbol] === 'bcc' && e.lattice === 'fcc') e.a0 *= Math.sqrt(2 / 3); e.lattice = ROOM_TEMP_STRUCTURE[e.symbol]; }
+  // hcp: the header constant is the fcc-equivalent one (same nearest-neighbour distance a/sqrt2): hcp a = a_fcc / sqrt2 (Co 3.544 -> 2.506, measured 2.507)
+  for (const e of elements) if (HCP_CA[e.symbol] && e.lattice === 'hcp') { e.a0 = e.a0 / Math.SQRT2; e.ca = HCP_CA[e.symbol]; }
   const t = { elements, phi, Nrho, drho, Nr, dr, cutoff, fs };
   if (nElem === 1) Object.assign(t, { Z: elements[0].Z, mass: elements[0].mass, a0: elements[0].a0, lattice: elements[0].lattice, F: elements[0].F, f: elements[0].f, rphi: phi[0][0] });
   return t;
@@ -87,8 +90,8 @@ export class EamMD extends MorseMD {
     if (el < 0) throw new Error('element not in table');
     const E = tab.elements[el];
     const structure = opts.structure ?? E.lattice;
-    if (structure !== 'fcc' && structure !== 'bcc') throw new Error(`lattice ${structure} not supported by the engine`);
-    super({ ...opts, a: opts.a ?? E.a0, structure, pot: { D: 0, alpha: 1, r0: 1, mass: E.mass, a0: E.a0, rc: tab.cutoff, symbol: E.symbol } });
+    if (structure !== 'fcc' && structure !== 'bcc' && structure !== 'hcp') throw new Error(`lattice ${structure} not supported by the engine`);
+    super({ ...opts, a: opts.a ?? E.a0, structure, ca: opts.ca ?? E.ca ?? 1.633, pot: { D: 0, alpha: 1, r0: 1, mass: E.mass, a0: E.a0, rc: tab.cutoff, symbol: E.symbol } });
     this.tab = tab; this.element = el;
     this.skin = opts.skin ?? 0.6;                       // Verlet skin (A) added to the cutoff for the neighbour list
     this.useNeighborList = opts.useNeighborList ?? true; // false: original all-pairs loop (reference path)
