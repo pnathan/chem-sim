@@ -17,10 +17,10 @@ export const MD_REGISTRY = {
 };
 export const MD_NOT_OFFERED = {
   Pt: 'Zhou potential melts about 25 % low (LAMMPS coexistence: solid at 0.70 x, liquid at 0.82 x the measured 2041 K)',
-  Mo: 'Zhou potential melts 30-50 % HIGH (LAMMPS: crystal holds to 1.30 x, liquid at 1.50 x the measured 2896 K)',
-  W: 'Zhou potential melts 30-50 % HIGH (LAMMPS: crystal holds to 1.30 x, liquid at 1.50 x the measured 3695 K)',
+  Mo: 'melting not determined: in LAMMPS the Zhou crystal survived to 1.30 x the measured 2896 K and was liquid at 1.50 x, but the hot half of the slab did not melt in the preparation stage, so those runs only bound Tm from above',
+  W: 'melting not determined (same problem as Mo; Zhou bound from above 1.5 x of 3695 K; the Han 2003 W EAM also survived to 1.45 x with the same preparation problem)',
   Mg: 'hcp: the engine builds fcc and bcc only; the Zhou potential melts about 27 % low (LAMMPS: solid to 640 K, liquid at 700 K vs 923 K)',
-  Ti: 'hcp: engine builds fcc and bcc only; Zhou potential melts about 16 % low (LAMMPS: solid at 0.78 x, liquid at 0.90 x of 1941 K)',
+  Ti: 'hcp: engine builds fcc and bcc only; Zhou potential melts about 16 % low (LAMMPS: solid at 0.78 x, liquid at 0.90 x of 1941 K; the hcp-only structure count cannot tell melting from the alpha-beta transformation, so treat as uncertain)',
   Co: 'hcp: engine builds fcc and bcc only; Zhou potential melts about 4 % low (LAMMPS: solid at 0.90 x, liquid at 1.02 x of 1768 K): the only hcp model inside +/-10 %',
   Zr: 'hcp: engine builds fcc and bcc only; Zhou potential melts about 16 % low (LAMMPS: solid at 0.78 x, liquid at 0.90 x of 2128 K)',
   Zn: 'no tested potential (Zn is hcp; the engine builds fcc and bcc only)',
