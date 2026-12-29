@@ -15,16 +15,26 @@ import { QUENCHANTS } from '../model/quench.js';
 const ZONE_AREA = { surface: 0.4375, mid: 0.5, center: 0.0625 };
 const STEEL_RESTORE_MAX_K = 773;
 
-// Product name for the colour and the atoms view, from its label (e.g. 'martensite', 'retained fcc solid solution').
-function productName(label) {
-  const l = String(label).toLowerCase();
+// Product name for the colour and the atoms view. Only iron-rich fcc is austenite (x.FE > 0.5, or Fe > 50 wt%);
+// other fcc or bcc keep their lattice name (FCC_A1, BCC_A2) so the atoms view draws the right lattice, and their own label.
+const PATH_PHASE_NAME = { CEMENTITE: 'FE3C', GRAPHITE: 'GRAPHITE', HCP_A3: 'HCP_A3' };
+function productName(q) {
+  const label = String(q.label ?? q.name ?? '');
+  const l = label.toLowerCase();
   if (/martens/.test(l)) return 'MARTENSITE';
   if (/pearl/.test(l)) return 'PEARLITE';
   if (/bainit/.test(l)) return 'BAINITE';
-  if (/austenit|fcc/.test(l)) return 'FCC_RETAINED';
+  if (q.name === 'FCC_A1' || q.name === 'BCC_A2') {
+    const ironRich = (q.x?.FE ?? 0) > 0.5 || (q.w?.FE ?? 0) > 50;
+    if (q.name === 'FCC_A1') return ironRich ? 'FCC_RETAINED' : 'FCC_A1';
+    return ironRich ? 'BCC_FERRITE' : 'BCC_A2';
+  }
+  if (q.name && PATH_PHASE_NAME[q.name]) return PATH_PHASE_NAME[q.name];
+  if (/retained austenite|austenit/.test(l)) return 'FCC_RETAINED';
   if (/ferrit/.test(l)) return 'BCC_FERRITE';
   if (/cementit/.test(l)) return 'FE3C';
-  return String(label).toUpperCase().replace(/[^A-Z0-9]+/g, '_');
+  if (/graphite/.test(l)) return 'GRAPHITE';
+  return label.toUpperCase().replace(/[^A-Z0-9]+/g, '_');
 }
 
 // Products of one radial zone of a quench result, as phases of the parent composition (fractions sum to 1 in the zone).
@@ -35,10 +45,11 @@ function zoneProducts(pos, parent) {
   for (const q of list) {
     const f = sum > 0 ? (q.frac ?? 0) / sum : 0;
     if (f <= 0) continue;
-    const name = productName(q.label ?? q.name);
-    const cur = out.get(name) ?? { name, label: q.label ?? q.name, frac: 0, x: parent.x, w: parent.w };
+    const name = productName(q);
+    const key = `${name}|${q.label ?? q.name}`;
+    const cur = out.get(key) ?? { name, label: q.label ?? q.name, frac: 0, x: q.x ?? parent.x, w: q.w ?? parent.w };
     cur.frac += f;
-    out.set(name, cur);
+    out.set(key, cur);
   }
   return [...out.values()];
 }
@@ -238,9 +249,10 @@ export function createCharge({ elementEnthalpy } = {}) {
     for (const [zone, list] of Object.entries(zones)) {
       const a = ZONE_AREA[zone] ?? 0;
       for (const q of list) {
-        const cur = areaPhases.get(q.name) ?? { name: q.name, label: q.label, frac: 0, x: q.x, w: q.w };
+        const key = `${q.name}|${q.label}`;
+        const cur = areaPhases.get(key) ?? { name: q.name, label: q.label, frac: 0, x: q.x, w: q.w };
         cur.frac += a * q.frac;
-        areaPhases.set(q.name, cur);
+        areaPhases.set(key, cur);
       }
     }
     const phases = [...areaPhases.values()].filter((q) => q.frac > 1e-9);

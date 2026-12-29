@@ -32,7 +32,7 @@ export const RECIPES = [
   { id: 'ss410', name: 'AISI 410 (martensitic stainless)', family: 'stainless', wt: fe({ CR: 12.5, C: 0.10, MN: 0.5, SI: 0.4 }),
     about: 'Martensitic stainless. Nominal from the standard (memory).' },
   // ---- cast iron ----
-  { id: 'greyiron', name: 'Grey cast iron (class 30, approx.)', family: 'cast iron', wt: fe({ C: 3.3, SI: 2.1, MN: 0.6 }),
+  { id: 'greyiron', name: 'Grey cast iron (class 30, approx.)', family: 'cast iron', graphite: true, wt: fe({ C: 3.3, SI: 2.1, MN: 0.6 }),
     about: 'Grey iron composition from src/data/alloys.js (C about 3.0-3.5, Si about 1.8-2.5), Mn 0.6 (memory).' },
   // ---- copper alloys ----
   { id: 'brass7030', name: 'Brass 70/30', family: 'brass', wt: { CU: 70, ZN: 30 },

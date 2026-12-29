@@ -13,7 +13,6 @@ import { createMockPathProvider, createMockCharge, MOCK_RECIPES, MOCK_PAIRS } fr
 
 const MOCK = new URLSearchParams(location.search).get('mock') === '1';
 const T_ROOM = 298.15;          // K: pours arrive at room temperature; every path starts here
-const T1 = 3800;                // K: top of the paths requested
 const DEBOUNCE_MS = 150;
 const BATHS = [['water', 'Water'], ['brine', 'Brine'], ['oil', 'Oil'], ['oilFast', 'Fast oil'], ['airFan', 'Fan air'], ['airStill', 'Still air']];
 
@@ -47,47 +46,40 @@ function interp(xs, ys, x) {
   return ys[lo] + ((ys[hi] - ys[lo]) * (x - xs[lo])) / (xs[hi] - xs[lo]);
 }
 
-// Thermo worker provider. The worker drops a request when a newer id arrives, so jobs are run one at a time:
-// a newer mixture request replaces older queued mixture requests (they are never answered), and element requests
-// are never superseded. Pure-element paths are cached and turned into enthalpy per gram.
+// Thermo worker provider. A new request supersedes the running one at once: the worker stops it at its next yield, and
+// the old request resolves to null. A request may pass onPartial(path): the worker reports usable paths before the
+// final one (path.refined says whether solidus and liquidus are sharp). Pure-element paths are not computed here.
 function createWorkerProvider() {
   const worker = new Worker(new URL('../thermo/worker.js', import.meta.url), { type: 'module' });
-  const queue = [];
-  let running = null, seq = 0;
-  const pump = () => {
-    if (running || !queue.length) return;
-    running = queue.shift();
-    running.id = ++seq;
-    worker.postMessage({ id: running.id, n: running.n, T1: running.T1, suspend: running.suspend });
-  };
+  let current = null, seq = 0;
   worker.onmessage = (e) => {
-    const { id, path, error } = e.data || {};
-    if (!running || id !== running.id) return;
+    const { id, path, error, partial } = e.data || {};
+    if (!current || id !== current.id) return;
     if (path === undefined && error === undefined) return;   // progress message
-    const job = running;
-    running = null;
-    if (error) job.reject(new Error(error)); else job.resolve(path);
-    pump();
+    const job = current;
+    if (error) { current = null; job.reject(new Error(error)); return; }
+    if (partial) { job.onPartial?.(path); return; }
+    current = null;
+    job.resolve(path);
   };
   worker.onerror = () => {
-    const job = running;
-    running = null;
+    const job = current;
+    current = null;
     if (job) job.reject(new Error('the thermo worker stopped'));
-    pump();
   };
-  function request(n, t1, suspend) {
+  function request(n, t1, suspend, onPartial = null) {
+    if (current) current.resolve(null);   // superseded
     return new Promise((resolve, reject) => {
-      for (const j of queue) j.reject(new Error('superseded'));
-      queue.length = 0;
-      queue.push({ n, T1: t1, suspend, resolve, reject });
-      pump();
+      const job = { id: ++seq, resolve, reject, onPartial };
+      current = job;
+      worker.postMessage({ id: job.id, n, T1: t1, suspend });
     });
   }
   // Metal is poured at 298.15 K, so a pour needs only the enthalpy of each pure element at that temperature.
   // That is precomputed (src/data/calphad/elementH298.json, scripts/calphad/element_h298.mjs): no path is computed for it.
   let h298 = {};
   return {
-    request: (n, t1, suspend = ['GRAPHITE']) => request(n, t1, suspend),
+    request: (n, t1, suspend = ['GRAPHITE'], onPartial = null) => request(n, t1, suspend, onPartial),
     setElementH(table) { h298 = table || {}; },
     ensureElement() { return Promise.resolve(); },
     // J per gram of the element; pours are at 298.15 K, the only temperature the lab uses for them
@@ -260,7 +252,7 @@ function init() {
   function emptyCrucible() {
     if (!app.charge) return;
     app.charge.reset();
-    app.path = null; app.pathError = null;
+    app.path = null; app.pathError = null; app.pathPartial = false; app.quenchWanted = false;
     app.samples = []; app.lastSampleT = -1e9;
     app.holdI = 0;
     app.bench.reset();
@@ -274,22 +266,37 @@ function init() {
 
   function schedulePath() {
     app.busy = true;
+    app.pathPartial = false;
+    app.quenchWanted = false;
     clearTimeout(app.pathTimer);
     app.pathTimer = setTimeout(requestPath, DEBOUNCE_MS);
   }
+
+  // A quench needs the sharp path: solidus and liquidus refined, or the final path. A quench asked for earlier waits.
+  const quenchReady = () => !!app.path && (!app.pathPartial || !!app.path.refined) && !app.charge?.state().pending;
 
   async function requestPath() {
     const id = ++app.pathReq;
     const n = molesNow();
     if (!Object.keys(n).length) { app.busy = false; return; }
-    try {
-      const path = await app.provider.request(n, T1, app.graphite ? [] : ['GRAPHITE']);
-      if (id !== app.pathReq) return;
-      // the worker does not echo the composition; the charge checks it, so the page attaches the one it asked for
-      app.charge.setPath(path.n ? path : { ...path, n });
-      app.path = path; app.pathError = null;
+    // Each path (partial or final) for this composition goes to the charge; H is kept, so T follows H without a jump.
+    const apply = (path, partial) => {
+      if (id !== app.pathReq || !path) return;
+      try {
+        // the worker does not echo the composition; the charge checks it, so the page attaches the one it asked for
+        app.charge.setPath(path.n ? path : { ...path, n });
+      } catch (e) {
+        app.pathError = String(e.message || e);
+        return;
+      }
+      app.path = path; app.pathError = null; app.pathPartial = partial;
       app.pathView = { ...path, phases: (path.phases || []).map((list) => displayPhases(list)) };
       app.sigs.phases = '';
+      if (app.quenchWanted && quenchReady()) { app.quenchWanted = false; doQuench(); }
+    };
+    try {
+      const final = await app.provider.request(n, undefined, app.graphite ? [] : ['GRAPHITE'], (p) => apply(p, true));
+      if (final) apply(final, false);
     } catch (e) {
       if (id === app.pathReq && !String(e.message).includes('superseded')) app.pathError = String(e.message || e);
     }
@@ -475,7 +482,8 @@ function init() {
     else text = `${present().map(([el, g]) => `${g.toFixed(g < 10 ? 1 : 0)} g ${nameOf(el)}`).join(', ')}.`;
     if (!empty && !frozen) text += ` ${TC.toFixed(0)} C, ${stateWord}.`;
     if (frozen) text += ` Quenched: the charge is at the bath temperature (${TC.toFixed(0)} C) and holds the quenched structure.`;
-    if (app.busy) text += ' Working out this mixture...';
+    if (app.pathPartial) text += ' Sharpening...';
+    else if (app.busy) text += ' Working out this mixture...';
     if (app.pathError) text += ` Phases unavailable: ${app.pathError}`;
     if (app.notice && now < app.noticeUntil) text += ` ${app.notice}`;
     const status = $('status');
@@ -572,6 +580,12 @@ function init() {
 
   function doQuench() {
     if (!app.charge) return;
+    if (!quenchReady()) {
+      // the path is still being sharpened: the quench runs when it is
+      app.quenchWanted = true;
+      notify('Quench waits until the phase path is sharp.');
+      return;
+    }
     const bath = $('bath').value, diameter_mm = Number($('dia').value);
     app.mode = 'power'; $('power').value = '0';
     try {

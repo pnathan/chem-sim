@@ -59,8 +59,29 @@ export function pathKey(n, suspend = []) {
 }
 
 // ---------- the path -----------------------------------------------------------------------------------------------
+// The charge enthalpy must rise with T (its heat capacity is positive). A point that breaks this while its neighbours do not
+// is a solver artefact: it is dropped and listed in `dropped`. Only a tie left after that is nudged up by 1e-6.
+function dropSpikes(pts) {
+  const dropped = [];
+  let found = true;
+  while (found) {
+    found = false;
+    for (let i = 1; i < pts.length; i++) {
+      if (pts[i].r.H > pts[i - 1].r.H) continue;
+      const k = i - 2 >= 0 && pts[i - 2].r.H < pts[i].r.H ? i - 1 : i;
+      dropped.push(pts[k].T);
+      pts.splice(k, 1);
+      found = true;
+      break;
+    }
+  }
+  return dropped;
+}
+
 // pts: solved points sorted by T; each { T, r, ok }.
-function buildPath(pts, n, { T0, partial, refined, complete, failedT }) {
+function buildPath(pts0, n, { T0, partial, refined, complete, failedT }) {
+  const pts = pts0.slice();
+  const dropped = dropSpikes(pts);
   const T = pts.map((e) => e.T);
   const H = pts.map((e) => e.r.H);
   for (let i = 1; i < H.length; i++) {
@@ -74,6 +95,7 @@ function buildPath(pts, n, { T0, partial, refined, complete, failedT }) {
     phases: pts.map((e) => copyPhases(e.r.phases)),
     ok: pts.map((e) => !!e.ok),
     failedT: failedT.slice(),
+    dropped,
     // the upper end of the bracket: within the bracket width of the true temperature
     solidus: iSol >= 0 ? pts[iSol].T : null,
     liquidus: iLiq >= 0 ? pts[iLiq].T : null,

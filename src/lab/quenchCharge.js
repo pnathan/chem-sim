@@ -27,7 +27,11 @@ import { kvCritical, kvRates } from '../model/hardenability.js';
 export const LIQUID = 'LIQUID';
 // liquid phases are named LIQUID, or LIQUID with a suffix when there are two immiscible liquids (as src/thermo/path.js)
 export const isLiquidName = (name) => String(name).startsWith(LIQUID);
-const N = 16;                 // radial cells
+const N_FINE = 16;            // radial cells
+const N_COARSE = 8;           // used when the fine grid would need more than MAX_STEPS steps
+const MAX_STEPS = 300000;
+const WALL_LIMIT_MS = 5000;   // a quench that is still computing after this long throws (no unbounded loops)
+const CP_FLOOR = 100;         // J/(kg K): apparent heat capacity floor for the stable step (a step in H(T) only raises cp)
 const K_MARTENSITE = 30;      // W/(m K), as coreDiffusional
 const KINETICS_TMAX_C = 899;  // transformation gate, as coreDiffusional
 const ALLOY_LIMIT_WT = 5;     // KV kinetics are not applied above this alloy total in the austenite
@@ -96,6 +100,17 @@ export class PathCurve {
   solidsAtIndex(i) { return this.phases[i].filter((p) => !isLiquidName(p.name) && p.frac > 1e-9); }
 }
 
+// Label of a path phase: a repeated structure is named by its richest element, as labPage does ("lead-rich fcc").
+const STRUCT_NAME = { FCC_A1: 'fcc', BCC_A2: 'bcc', HCP_A3: 'hcp' };
+function phaseLabel(p) {
+  const st = STRUCT_NAME[p.name];
+  if (!st || isFeFcc(p)) return p.label;
+  const top = Object.entries(wtPct(p.w ?? {})).sort((a, b) => b[1] - a[1])[0];
+  if (!top) return p.label;
+  const nm = ELEMENTS[elKey(top[0])]?.name?.toLowerCase() ?? top[0].toLowerCase();
+  return `${nm}-rich ${st}`;
+}
+
 // Element fractions and wt% from the path's mole amounts.
 function compositionOf(n) {
   const nTot = Object.values(n).reduce((a, b) => a + b, 0);
@@ -115,8 +130,8 @@ function wtPct(w = {}) {
 // Austenite switch: the top of the austenite decomposition. F(i) is the charge fraction of Fe-rich FCC_A1 on the path.
 // Searching downwards from the highest point of the maximum of F (the single-phase or maximum austenite region), the
 // switch is the lowest temperature of that region, where the path starts to lose austenite. Null: no Fe-rich FCC_A1.
+const isFeFcc = (p) => p.name === 'FCC_A1' && ((p.x?.FE ?? 0) > 0.85 || (wtPct(p.w).FE ?? 0) > 50);
 function austenitePoint(curve) {
-  const isFeFcc = (p) => p.name === 'FCC_A1' && ((p.x?.FE ?? 0) > 0.85 || (wtPct(p.w).FE ?? 0) > 50);
   const F = (i) => curve.phases[i].filter(isFeFcc).reduce((a, p) => a + p.frac, 0);
   let fmax = 0;
   for (let i = 0; i < curve.T.length; i++) fmax = Math.max(fmax, F(i));
@@ -141,7 +156,10 @@ export function runQuench({ path, T0K, diameter_mm, bath = 'water', tEndS = null
   const curve = new PathCurve(path);
   const runLen = tEndS ?? QUENCH_RUN_S[bathKey] ?? 600;
   const TmK = Q.TmediumC + 273.15;
-  const R = diameter_mm / 2000, dr = R / N;
+  const wallT0 = performance.now();
+  let N = N_FINE;
+  const R = diameter_mm / 2000;
+  let dr = R / N;
 
   let T0 = T0K ?? curve.Tmin;
   if (T0 < curve.Tmin || T0 > curve.Tmax) {
@@ -149,10 +167,23 @@ export function runQuench({ path, T0K, diameter_mm, bath = 'water', tEndS = null
     T0 = Math.min(Math.max(T0, curve.Tmin), curve.Tmax);
   }
   const startLiquid = curve.liquidFracAt(T0) > 1e-6;
+  if (curve.phases.some((list) => list.filter((p) => isLiquidName(p.name) && p.frac > 1e-3).length >= 2)) {
+    warnings.push('the two liquids would separate into layers; the bar is computed as if they stayed mixed');
+  }
   if (startLiquid) warnings.push('the start is (partly) liquid: freezing follows the equilibrium path and segregation is ignored');
 
   // ---- regime of the path -------------------------------------------------------------------
   const asp = austenitePoint(curve);                // null: no Fe-rich FCC_A1 main solid on the path
+  // Decomposition of the austenite into compounds (sigma, carbides, cementite) is suppressed in a quench: only the phases
+  // that exist at the start (solid start) or that coexist with the liquid at the solidus (melt) are carried through.
+  // Carried: solid phases present at the start (solid start) or at the solidus (melt), other than the austenite and BCC
+  // (BCC below the switch is the iron that the KV kinetics convert to ferrite: carrying it would count it twice).
+  if (asp) {
+    const refIdx = T0 <= curve.solidusK ? curve.index(T0) : curve.index(curve.solidusK);
+    asp.carried = curve.solidsAtIndex(refIdx)
+      .filter((p) => !isFeFcc(p) && p.name !== 'BCC_A2')
+      .map((p) => ({ name: p.name, label: phaseLabel(p), frac: p.frac, x: p.x, w: p.w }));
+  }
   // a start above the switch is in the austenite range (liquid included: it freezes into austenite); below it, only if austenite is present there
   const austHere = asp !== null && (T0 >= asp.Tsw || asp.F(curve.index(T0)) > 0.01);
   const austRange = austHere;
@@ -163,6 +194,15 @@ export function runQuench({ path, T0K, diameter_mm, bath = 'water', tEndS = null
   const kvOn = austRange && alloyTotal <= ALLOY_LIMIT_WT;
   const s = { C, Mn: aw.MN ?? 0, Si: aw.SI ?? 0, Ni: aw.NI ?? 0, Cr: aw.CR ?? 0, Mo: aw.MO ?? 0 };
   const crit = asp ? kvCritical(s) : null;
+  // Ms: Andrews (1965) for low-alloy steels; Eichelman-Hull for austenitic stainless (Cr >= 10, Ni >= 5 wt%), recalled; N not tracked
+  const eh = asp !== null && s.Cr >= 10 && s.Ni >= 5;
+  const MsUse = asp ? (eh ? 1305 - 41.7 * s.Cr - 61.1 * s.Ni - 33.3 * s.Mn - 27.8 * s.Si - 1667 * s.C : crit.Ms) : 0;
+  // Ms-based martensite (Andrews, Eichelman-Hull) is a steel correlation: applied only to austenitic stainless or to
+  // austenite with at least 0.05 wt% C (validity choice, flagged in the warnings). Pure iron or Fe-Pb gets no martensite.
+  const kmOn = asp !== null && (eh || C >= 0.05);
+  if (asp && !kmOn) warnings.push('the austenite has less than 0.05 wt% C: the Ms steel correlation is not applied, so no martensite is computed');
+  if (asp) warnings.push('thick bars: the model underestimates surface hardening (known deviation)');
+  if (asp) warnings.push(`Ms = ${MsUse.toFixed(0)} C by ${eh ? 'the Eichelman-Hull form for austenitic stainless (Cr >= 10, Ni >= 5 wt%; recalled; nitrogen not included)' : 'the Andrews (1965) form'}`);
   const rates = asp ? kvRates(s, 7) : null;
   const fe = asp ? Math.max(0, 1 - C / 0.77) : 0;
   const xg = Math.min(C, 1.4);
@@ -205,11 +245,20 @@ export function runQuench({ path, T0K, diameter_mm, bath = 'water', tEndS = null
   let hMax = 0;
   for (let TC = 20; TC <= 1000; TC += 10) hMax = Math.max(hMax, Q.h(TC, Q.TmediumC));
   const kMax = Math.max(60, kRoM, asp ? 50 : 0);
-  let dt = Infinity;
-  for (let i = 0; i < N; i++) {
-    const V = ((2 * i + 1) * dr * dr) / 2;
-    const G = kMax * i + kMax * (i + 1) + (i === N - 1 ? kMax * R / (dr / 2) + hMax * R : 0);
-    dt = Math.min(dt, (0.5 * rhoMix * cpMin * V) / G);
+  cpMin = Math.max(cpMin, CP_FLOOR);
+  const stableDt = (n, d) => {
+    let m = Infinity;
+    for (let i = 0; i < n; i++) {
+      const V = ((2 * i + 1) * d * d) / 2;
+      const G = kMax * i + kMax * (i + 1) + (i === n - 1 ? kMax * R / (d / 2) + hMax * R : 0);
+      m = Math.min(m, (0.5 * rhoMix * cpMin * V) / G);
+    }
+    return m;
+  };
+  let dt = stableDt(N, dr);
+  if (runLen / dt > MAX_STEPS) {
+    N = N_COARSE; dr = R / N; dt = stableDt(N, dr);
+    warnings.push(`radial grid coarsened to ${N} cells: the fine grid would need more than ${MAX_STEPS} time steps`);
   }
   const rhoV = new Float64Array(N);
   for (let i = 0; i < N; i++) rhoV[i] = rhoMix * ((2 * i + 1) * dr * dr) / 2;
@@ -226,14 +275,14 @@ export function runQuench({ path, T0K, diameter_mm, bath = 'water', tEndS = null
   const kNode = (i, TC) => {
     if (!gam[i]) return kRoM;
     let kk = (16 + 0.0115 * TC) * (1 - X[i]) + steelK(TC) * X[i];
-    if (kvOn && TC < crit.Ms) { const m = 1 - Math.exp(-0.011 * (crit.Ms - TC)); kk = kk * (1 - m) + K_MARTENSITE * m; }
+    if (kvOn && kmOn && TC < MsUse) { const m = 1 - Math.exp(-0.011 * (MsUse - TC)); kk = kk * (1 - m) + K_MARTENSITE * m; }
     return kk;
   };
   const energy0 = (() => { let e = 0; for (let i = 0; i < N; i++) e += rhoV[i] * H[i]; return e; })();   // after the initial re-referencing
   let boundaryJ = 0, latentJ = 0, switchJ = 0;
   const sampleEvery = Math.max(1, Math.round(Math.max(dt, runLen / 600) / dt));
   const out = { t: [], surface: [], mid: [], center: [] };
-  const MID = 8;   // cell 8 (centre at 8.5 dr = 0.53 R): the mid-radius cell
+  const MID = Math.floor(N / 2);   // the mid-radius cell (cell 8 of 16: centre at 0.53 R)
   let t = 0;
   const maxSteps = Math.ceil(runLen / dt) + 2;
   let Ts = T0;
@@ -248,6 +297,9 @@ export function runQuench({ path, T0K, diameter_mm, bath = 'water', tEndS = null
     for (let q = 0; q < 6; q++) { const hh = Q.h(Ts - 273.15, Q.TmediumC); Ts = (Gb * Tn[N - 1] + hh * R * TmK) / (Gb + hh * R); }
     let maxT = 0;
     for (let i = 0; i < N; i++) if (Tn[i] > maxT) maxT = Tn[i];
+    if ((step & 1023) === 0 && performance.now() - wallT0 > WALL_LIMIT_MS) {
+      throw new Error(`runQuench: still computing after ${WALL_LIMIT_MS / 1000} s (t = ${t.toFixed(1)} s of ${runLen} s, dt = ${dt.toExponential(2)} s): the time step is too small for this path`);
+    }
     const done = t >= runLen || (t > 0 && maxT - TmK < 3) || step > maxSteps;
     if (step % sampleEvery === 0 || done) { out.t.push(t); out.surface.push(Ts); out.mid.push(Tn[MID]); out.center.push(Tn[0]); }
     if (done) break;
@@ -263,7 +315,7 @@ export function runQuench({ path, T0K, diameter_mm, bath = 'water', tEndS = null
       dXa[i] = 0; Lsrc[i] = 0;
       if (!gam[i] || !kvOn) continue;
       const TC = Tn[i] - 273.15;
-      if (TC > crit.Ms && TC < KINETICS_TMAX_C) {
+      if (TC > MsUse && TC < KINETICS_TMAX_C) {
         const r = rates(TC), x = X[i];
         const w = x ** ((2 / 3) * (1 - x)) * (1 - x) ** ((2 / 3) * x) * dt;
         const a = XF[i] < fe ? r.F * w : 0;
@@ -290,7 +342,8 @@ export function runQuench({ path, T0K, diameter_mm, bath = 'water', tEndS = null
       for (let i = 0; i < N; i++) {
         if (gam[i]) continue;
         const TK = curve.tAtH(H[i]);
-        if (TK < Tsw) {
+        // a node keeps the path enthalpy while another liquid (e.g. lead between iron grains) still freezes on the path
+        if (TK < Tsw && curve.liquidFracAt(TK) < 1e-6) {
           const Hold = H[i];
           gam[i] = 1;
           H[i] = 1000 * gammaEnthalpy(TK - 273.15, xg) + gOff;
@@ -309,34 +362,41 @@ export function runQuench({ path, T0K, diameter_mm, bath = 'water', tEndS = null
   const energyClosure = { storedJperM: stored, boundaryJperM: boundaryJ, latentJperM: latentJ, switchJperM: switchJ, residualJperM: stored - expected, relativeResidual: Math.abs(stored - expected) / scale };
 
   // ---- products at the end of the run ---------------------------------------------------------
-  const phaseList = (list) => list.filter((p) => !isLiquidName(p.name) && p.frac > 1e-9).map((p) => ({ name: p.name, label: p.label, frac: p.frac }));
+  const phaseList = (list) => list.filter((p) => !isLiquidName(p.name) && p.frac > 1e-9).map((p) => ({ name: p.name, label: phaseLabel(p), frac: p.frac, x: p.x, w: p.w }));
   const normalise = (list) => {
     const sum = list.reduce((a, q) => a + q.frac, 0);
     return sum > 0 ? list.filter((q) => q.frac > 1e-12).map((q) => ({ ...q, frac: q.frac / sum })) : list;
   };
-  const Ms = asp ? crit.Ms : 0;
+  const Ms = asp ? MsUse : 0;
+  const bathC = Q.TmediumC;
   const productsOf = (i) => {
     const TK = tNode(i);
     if (gam[i]) {
       const TC = TK - 273.15;
       const aust = asp.austFrac;
-      const mart = Math.max(0, (1 - X[i]) * (1 - Math.exp(-0.011 * Math.max(0, Ms - TC))));
+      const mart = kmOn ? Math.max(0, (1 - X[i]) * (1 - Math.exp(-0.011 * Math.max(0, Ms - TC)))) : 0;
       const ret = Math.max(0, 1 - X[i] - mart);
+      // Austenite left untransformed with no Ms steel correlation (no carbon) and Ms far above the bath cannot stay
+      // retained: it is taken as ferrite (assumption). Retained austenite is only the Koistinen-Marburger remainder.
+      const unconverted = !kmOn && Ms - bathC > 250 ? ret : 0;
+      const retKeep = ret - unconverted;
       const list = kvOn
-        ? [{ label: 'ferrite', frac: XF[i] * aust }, { label: 'pearlite', frac: XP[i] * aust }, { label: 'bainite', frac: XB[i] * aust },
-          { label: 'martensite', frac: mart * aust }, { label: 'retained austenite', frac: ret * aust }, ...asp.carried]
-        : [{ label: 'martensite', frac: mart * aust }, { label: 'retained austenite', frac: (1 - mart) * aust }, ...asp.carried];
+        ? [{ label: 'ferrite', frac: (XF[i] + unconverted) * aust }, { label: 'pearlite', frac: XP[i] * aust }, { label: 'bainite', frac: XB[i] * aust },
+          { label: 'martensite', frac: mart * aust }, { label: 'retained austenite', frac: retKeep * aust }, ...asp.carried]
+        : [{ label: 'ferrite', frac: unconverted * aust }, { label: 'martensite', frac: mart * aust }, { label: 'retained austenite', frac: retKeep * aust }, ...asp.carried];
+      const resid = unconverted > 0 ? ` Untransformed austenite (no carbon, so no Ms steel correlation, Ms ${Ms.toFixed(0)} C far above the bath) is taken as ferrite: assumption.` : '';
       return {
         products: normalise(list.filter((p) => p.frac > 1e-12)),
-        note: kvOn
+        note: (kvOn
           ? `austenite below ${(Tsw - 273.15).toFixed(0)} C: Kirkaldy-Venugopalan kinetics, Koistinen-Marburger below Ms ${Ms.toFixed(0)} C (estimate)`
-          : `austenite below ${(Tsw - 273.15).toFixed(0)} C: diffusional KV products suppressed (alloy > ${ALLOY_LIMIT_WT} wt%); only Ms ${Ms.toFixed(0)} C and Koistinen-Marburger`,
+          : `austenite below ${(Tsw - 273.15).toFixed(0)} C: diffusional KV products suppressed (alloy > ${ALLOY_LIMIT_WT} wt%); only Ms ${Ms.toFixed(0)} C and Koistinen-Marburger`) + resid,
       };
     }
     if (asp && !belowRange && TK >= Tsw) {
       return { products: normalise(phaseList(curve.phasesAt(TK))), note: 'above the austenite switch: equilibrium phases of the path at the final temperature' };
     }
-    if (belowRange) return { products: normalise(phaseList(curve.phasesAt(T0))), note: 'below the austenite range: nothing transforms (path phases at the start)' };
+    // a liquid start below the austenite range freezes on the path: the products are the phases at the start, or at the solidus
+    if (belowRange) return { products: normalise(phaseList(curve.phasesAt(Math.min(T0, curve.solidusK)))), note: 'below the austenite range: nothing transforms (path phases at the start, or at the solidus for a liquid start)' };
     if (!asp) {
       const Tref = Math.min(T0, curve.solidusK);
       return { products: normalise(phaseList(curve.phasesAt(Tref))), note: 'retained, supersaturated: assumption, not a kinetic result' };
@@ -360,6 +420,6 @@ export function runQuench({ path, T0K, diameter_mm, bath = 'water', tEndS = null
     t: out.t, surface: out.surface, mid: out.mid, center: out.center,
     positions, hardnessNote, warnings, energyClosure,
     switchK: asp ? Tsw : null,
-    austenite: asp ? { C, alloyTotal, Ms: crit.Ms, Ae3: crit.Ae3, Ae1: crit.Ae1, kvOn } : null,
+    austenite: asp ? { C, alloyTotal, Ms: MsUse, Ae3: crit.Ae3, Ae1: crit.Ae1, kvOn } : null,
   };
 }

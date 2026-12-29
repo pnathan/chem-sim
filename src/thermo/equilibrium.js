@@ -6,6 +6,7 @@
 // Pricing minimises (G - sum mu N) / natoms per phase in softmax variables.
 
 import { makePhase } from './gibbs.js';
+import { solveMultiphase } from './newton.js';
 
 const BIG_COST = 1e7;
 const DRIVE_TOL = 0.05; // J per mole of atoms
@@ -16,6 +17,7 @@ const RED_TOL = 1e-7;
 const MAX_COLS_PER_PHASE = 6;
 const MAX_SAMPLE_COLS = 30;
 const FINAL_STARTS = 12; // local starts per phase in the final verification round
+const HIGH_F = 15000; // J per mole of atoms: light scans skip phases above this (see pricingRound)
 const PRUNE_F = 3000; // J per mole of atoms: intermediate rounds skip phases above this sampled F
 const RATIOS = [0.1, 0.3, 0.5, 0.7, 0.9];
 
@@ -357,9 +359,16 @@ class Master {
 const SAMPLES = 200;
 const NODE_DT = 150; // temperature spacing of the cached sample-G nodes (K)
 const NEG_CHECK_F = 30; // J per mole of atoms: samples below this are checked exactly
+const LOCAL_F = 2000; // J per mole of atoms: light scans refine every phase whose best sample is below this
 const LIGHT_PHASES = 6; // light scan: local minimisation for this many phases with the lowest sampled F
-const NEWTON_MAX_IT = 12;
-const STATS = { newton: 0, cg: 0, fallback: 0, newtonIters: 0 };
+const EARLY_ROUNDS = 12; // column generation rounds before the early stop (see runCG)
+const EARLY_F = 200; // J per mole of atoms: early stop once the best driving force is above -EARLY_F
+const NEWTON_REPEATS = 10; // Newton solves per call (each followed by a global scan)
+const READD_MAX = 3; // a phase is added as an instance at most this many times per call
+// Solver counters: newton = results from Newton, newtonIters = Newton iterations, cg = results from full
+// column generation, fallback = Newton attempts that failed (column generation ran instead), lastFail = the
+// reason of the last failed Newton attempt (diagnostic).
+const STATS = { newton: 0, newtonIters: 0, cg: 0, fallback: 0 };
 
 // Sampled G of a phase at the grid nodes T = i * NODE_DT, computed lazily and cached on the phase.
 function nodeSampleG(ph, idx) {
@@ -618,16 +627,23 @@ function equilibrate(db, phasesFor, opts) {
     const negs = [];
     for (let s = 0; s < n && negs.length < MAX_SAMPLE_COLS; s++) if (F[s] < NEG_CHECK_F) negs.push(s);
     negs.sort((x, y) => F[x] - F[y]);
-    // Up to 4 distinct best points by composition (selection instead of a full sort).
+    // Up to nStarts distinct best points by composition: the best 4 * nStarts samples (one pass,
+    // kept sorted by insertion), then the first distinct ones.
     const picked = [];
-    if (!S.used) S.used = new Uint8Array(n);
-    const used = S.used;
-    used.fill(0);
-    for (let attempt = 0; attempt < 4 * nStarts && picked.length < nStarts; attempt++) {
-      let bi = -1;
-      for (let s = 0; s < n; s++) if (!used[s] && (bi < 0 || F[s] < F[bi])) bi = s;
-      if (bi < 0) break;
-      used[bi] = 1;
+    const M = 4 * nStarts;
+    const top = [];
+    for (let s = 0; s < n; s++) {
+      if (top.length === M && F[s] >= F[top[M - 1]]) continue;
+      let j = top.length < M ? top.length : M - 1;
+      if (top.length < M) top.push(s);
+      while (j > 0 && F[top[j - 1]] > F[s]) {
+        top[j] = top[j - 1];
+        j--;
+      }
+      top[j] = s;
+    }
+    for (let attempt = 0; attempt < top.length && picked.length < nStarts; attempt++) {
+      const bi = top[attempt];
       let distinct = true;
       for (const q of picked) {
         let dmax = 0;
@@ -647,17 +663,30 @@ function equilibrate(db, phasesFor, opts) {
   function pricingRound(mu, final, light = false) {
     let added = 0;
     let minRC = Infinity;
+    const found = []; // candidates with negative driving force, new or already in the pool
     const scores = [];
     for (let pi = 0; pi < phases.length; pi++) {
-      const sc = scoreSamples(pi, mu, final ? FINAL_STARTS : 4);
+      const ph = phases[pi];
+      // Light scans skip a phase whose samples stayed above HIGH_F at two scans, until T moved 100 K.
+      if (light && ph.hi && ph.hi.n >= 2 && Math.abs(T - ph.hi.T0) < 100) continue;
+      const sc = scoreSamples(pi, mu, final && !light ? FINAL_STARTS : 4);
+      if (light) {
+        if (sc.bestF > HIGH_F) {
+          if (!ph.hi || Math.abs(T - ph.hi.T0) >= 100) ph.hi = { T0: T, n: 1 };
+          else ph.hi.n++;
+        } else ph.hi = null;
+      }
       if (!final && sc.bestF > PRUNE_F) continue;
       scores.push({ pi, sc });
     }
     // Light scan: local minimisation only for the phases with the lowest sampled F.
+    // Light scan: local minimisation for the phases whose best sample is within LOCAL_F of the plane
+    // (at least the LIGHT_PHASES lowest). Sampling alone can miss a phase, so the threshold is loose.
     let localSet = null;
     if (light) {
       const order = scores.slice().sort((a, b) => a.sc.bestF - b.sc.bestF);
       localSet = new Set(order.slice(0, LIGHT_PHASES).map((o) => o.pi));
+      for (const o of order) if (o.sc.bestF < LOCAL_F) localSet.add(o.pi);
     }
     for (const { pi, sc } of scores) {
       for (const y of sc.negs) {
@@ -665,7 +694,10 @@ function equilibrate(db, phasesFor, opts) {
         if (!c) continue;
         let rc = c.g;
         for (let j = 0; j < K; j++) rc -= mu[j] * c.a[j];
-        if (rc < -DRIVE_TOL && addColumn(pi, y, c) >= 0) added++;
+        if (rc < -DRIVE_TOL) {
+          found.push({ pi, y, rc });
+          if (addColumn(pi, y, c) >= 0) added++;
+        }
       }
       if (localSet && !localSet.has(pi)) continue;
       for (const cand of price(pi, mu, sc.cands)) {
@@ -673,10 +705,13 @@ function equilibrate(db, phasesFor, opts) {
         let rc = c.g;
         for (let j = 0; j < K; j++) rc -= mu[j] * c.a[j];
         if (rc < minRC) minRC = rc;
-        if (rc < -DRIVE_TOL && addColumn(pi, cand.y, c) >= 0) added++;
+        if (rc < -DRIVE_TOL) {
+          found.push({ pi, y: cand.y, rc });
+          if (addColumn(pi, cand.y, c) >= 0) added++;
+        }
       }
     }
-    return { added, minRC };
+    return { added, minRC, found };
   }
 
   // Local minimisation of phase pi from the starts; returns the distinct minima, best first.
@@ -796,27 +831,46 @@ function equilibrate(db, phasesFor, opts) {
   function finishResultNewton(groups, mu, gap) {
     return finishResult(groups, true, true, mu, gap, { method: 'newton', stop: 'converged', rounds: 0, fallback: false });
   }
-  // Newton from the instances of the warm start, with a global scan after each convergence.
-  // Returns the result, or null if Newton failed (the caller falls back to column generation).
+  // Newton from phase instances, then a global scan. Every phase found with negative driving force
+  // is added as an instance and Newton repeats (at most NEWTON_REPEATS times, and each phase is added
+  // at most READD_MAX times, so a two-phase region cannot cycle). Returns the result, or null if Newton
+  // failed (the caller falls back to column generation).
+  const addCount = new Int32Array(phases.length);
   function newtonAttempt(init) {
     let inst = init;
-    for (let outer = 0; outer < 8; outer++) {
-      const r = newtonIterate(inst);
-      if (!r) return null;
+    for (let outer = 0; outer < NEWTON_REPEATS; outer++) {
+      const r = solveMultiphase({ T, K, nAt, phases, instances: inst });
+      STATS.newtonIters += r.iters;
+      if (!r.ok) {
+        STATS.lastFail = { reason: r.reason, iters: r.iters, last: r.history.slice(-2), P: inst.length };
+        return null;
+      }
       inst = r.inst;
-      const before = cols.length;
       const pr = pricingRound(r.mu, true, true);
       if (pr.minRC >= -DRIVE_TOL) return finishNewton(inst, r.mu, pr.minRC);
-      if (cols.length === before) return null;
-      for (let k = before; k < cols.length; k++) {
-        const c = cols[k];
-        const D = phases[c.p].natoms(c.y);
-        inst.push({ pi: c.p, y: Float64Array.from(c.y), L: (1e-6 * ntot) / D });
+      let pushed = 0;
+      pr.found.sort((a, b) => a.rc - b.rc);
+      const seenPhase = new Set();
+      for (const c of pr.found) {
+        // One candidate per phase per scan (the best one): near-identical candidates of one phase
+        // only make the phase rows ill-conditioned.
+        if (addCount[c.pi] >= READD_MAX || seenPhase.has(c.pi)) continue;
+        seenPhase.add(c.pi);
+        addCount[c.pi]++;
+        const D = phases[c.pi].natoms(c.y);
+        inst.push({ pi: c.pi, y: Float64Array.from(c.y), L: (1e-6 * ntot) / D, fresh: true });
+        pushed++;
+        if (pushed >= 2) break;
+      }
+      if (pushed === 0) {
+        STATS.lastFail = { reason: 'scan found no new phase', phases: inst.map((q) => q.pi) };
+        return null;
       }
     }
     return null;
   }
 
+  // Initial instances of the warm start.
   if (sameEls) {
     const init = [];
     for (const wp of warmIn.phases) {
@@ -836,42 +890,96 @@ function equilibrate(db, phasesFor, opts) {
     }
     STATS.fallback++;
   }
-  STATS.cg++;
+
+  // Cold start, or warm start that failed: column generation, stopped early, then Newton from its
+  // basis. Full column generation only if that fails.
   initialColumns();
   seedWarm();
-
-  let converged = false;
-  let gap = Infinity;
-  let stop = 'round limit';
-  let round = 0;
-  for (; round < MAX_ROUNDS; round++) {
-    if (!master.solve()) {
-      stop = 'master LP: ' + master.failed;
-      break;
+  // Phase instances from the current master basis (positive phase columns).
+  function instancesFromBasis() {
+    const list = [];
+    for (let r = 0; r < K; r++) {
+      const k = master.basis[r];
+      const amt = Math.max(master.xB[r], 0);
+      if (k < K || !(amt > 1e-10)) continue;
+      list.push({ k, amt });
     }
-    const mu = master.duals();
-    const r1 = pricingRound(mu, false);
-    gap = r1.minRC;
-    if (r1.minRC < -DRIVE_TOL) {
-      if (r1.added === 0) {
-        stop = 'improving column is a duplicate';
-        break;
+    // Same merge test as the final result: one phase split into two near-identical columns is one phase.
+    const out = [];
+    for (const gr of groupsOf(list, cols)) {
+      const D = phases[gr.p].natoms(gr.y);
+      if (!(D > 1e-9)) continue;
+      out.push({ pi: gr.p, y: Float64Array.from(gr.y), L: gr.amt / D });
+    }
+    return out;
+  }
+  // Moles of artificial (element) columns still in the master basis: the start is feasible when zero.
+  function artificialAmount() {
+    let a = 0;
+    for (let r = 0; r < K; r++) if (master.basis[r] < K) a += Math.max(master.xB[r], 0);
+    return a;
+  }
+  // Column generation rounds. early: return 'early' once the phase set is roughly right
+  // (best driving force above EARLY_F, or EARLY_ROUNDS rounds).
+  const cg = { round: 0, converged: false, gap: Infinity, stop: 'round limit' };
+  function runCG(limit, early) {
+    for (; cg.round < limit; cg.round++) {
+      if (!master.solve()) {
+        cg.stop = 'master LP: ' + master.failed;
+        return 'stop';
       }
-      continue;
+      const mu = master.duals();
+      const r1 = pricingRound(mu, false);
+      cg.gap = r1.minRC;
+      if (r1.minRC < -DRIVE_TOL) {
+        if (r1.added === 0) {
+          cg.stop = 'improving column is a duplicate';
+          return 'stop';
+        }
+        if (early && (cg.round + 1 >= EARLY_ROUNDS || r1.minRC > -EARLY_F) && artificialAmount() < 1e-8 * ntot) {
+          cg.round++;
+          return 'early';
+        }
+        continue;
+      }
+      // Pruned pricing has converged: verify over every phase before declaring success.
+      const r2 = pricingRound(mu, true);
+      cg.gap = Math.min(r1.minRC, r2.minRC);
+      if (r2.minRC >= -DRIVE_TOL) {
+        cg.converged = true;
+        cg.stop = 'converged';
+        return 'done';
+      }
+      if (r2.added === 0) {
+        cg.stop = 'improving column is a duplicate';
+        return 'stop';
+      }
     }
-    // Pruned pricing has converged: verify over every phase before declaring success.
-    const r2 = pricingRound(mu, true);
-    gap = Math.min(r1.minRC, r2.minRC);
-    if (r2.minRC >= -DRIVE_TOL) {
-      converged = true;
-      stop = 'converged';
-      break;
+    return 'stop';
+  }
+
+  if (runCG(MAX_ROUNDS, true) === 'early') {
+    const nr = newtonAttempt(instancesFromBasis());
+    if (nr) {
+      STATS.newton++;
+      return nr;
     }
-    if (r2.added === 0) {
-      stop = 'improving column is a duplicate';
-      break;
+    STATS.fallback++;
+    runCG(MAX_ROUNDS, false);
+  }
+  // Column generation stopped without converging: Newton from its final basis, if that is feasible.
+  if (!cg.converged && artificialAmount() < 1e-8 * ntot) {
+    const nr = newtonAttempt(instancesFromBasis());
+    if (nr) {
+      STATS.newton++;
+      return nr;
     }
   }
+  STATS.cg++;
+  const converged = cg.converged;
+  const gap = cg.gap;
+  const stop = cg.stop;
+  const round = cg.round;
   const lpFinal = master.solve();
   const mu = master.duals();
   let artificial = 0;

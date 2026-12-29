@@ -18,12 +18,17 @@ const MFLOOR = 1e-14; // added to the diagonal of M (scaled units) for tiny site
 const CLIP_LO = -3;
 const CLIP_HI = 1.5;
 const Z_DAMP = 1.5;
+const Y_START_FLOOR = 1e-8; // starting floor for site fractions of new instances
 const TAUS = [0, 1, 4, 16, 64, 256, 1024];
 
 // Dense LU with partial pivoting (flat row-major n*n). Returns null if singular.
 export function luFactor(M, n) {
   const A = Float64Array.from(M);
   const piv = new Int32Array(n);
+  // Singular when a pivot is tiny relative to the largest diagonal entry of the input.
+  let scale = 0;
+  for (let k = 0; k < n; k++) scale = Math.max(scale, Math.abs(A[k * n + k]));
+  const tiny = 1e-13 * scale;
   for (let k = 0; k < n; k++) {
     let p = k;
     let best = Math.abs(A[k * n + k]);
@@ -34,7 +39,7 @@ export function luFactor(M, n) {
         p = r;
       }
     }
-    if (!(best > 1e-300) || !Number.isFinite(best)) return null;
+    if (!(best > tiny) || !Number.isFinite(best)) return null;
     piv[k] = p;
     if (p !== k) for (let j = 0; j < n; j++) [A[k * n + j], A[p * n + j]] = [A[p * n + j], A[k * n + j]];
     const akk = A[k * n + k];
@@ -148,33 +153,75 @@ function borderedSolve(ph, y, g, Hex, K) {
     for (let j = 0; j < ny; j++) M[f * ny + j] = y[f] * y[j] * Hex[f * ny + j];
     M[f * ny + f] += wdiag[f] + MFLOOR;
   }
-  let Mt = null;
-  for (const tau of TAUS) {
-    Mt = Float64Array.from(M);
-    for (let f = 0; f < ny; f++) Mt[f * ny + f] += tau * wdiag[f];
-    if (isPositiveDefinite(Mt, ny)) break;
+  // Positive definiteness is needed only on the null space of the sublattice sums (AY z = 0). A basis
+  // of that space: for each sublattice, v = y_f0 e_f - y_f e_f0 for the other constituents f.
+  const V = [];
+  for (const sub of ph.subs) {
+    const f0 = sub.off;
+    for (let f = sub.off + 1; f < sub.off + sub.n; f++) {
+      const v = new Float64Array(ny);
+      v[f] = y[f0];
+      v[f0] = -y[f];
+      V.push(v);
+    }
   }
+  const nv = V.length;
+  const reduce = (A) => {
+    const R = new Float64Array(nv * nv);
+    const Av = new Float64Array(ny);
+    for (let b = 0; b < nv; b++) {
+      for (let f = 0; f < ny; f++) {
+        let s = 0;
+        for (let j = 0; j < ny; j++) s += A[f * ny + j] * V[b][j];
+        Av[f] = s;
+      }
+      for (let a = 0; a < nv; a++) {
+        let s = 0;
+        for (let f = 0; f < ny; f++) s += V[a][f] * Av[f];
+        R[a * nv + b] = s;
+      }
+    }
+    return R;
+  };
+  const Mred = reduce(M);
+  const Dred = new Float64Array(ny * ny);
+  for (let f = 0; f < ny; f++) Dred[f * ny + f] = wdiag[f];
+  const Dr = reduce(Dred);
+  let tau = 0;
+  for (const t of TAUS) {
+    tau = t;
+    const Rt = Float64Array.from(Mred);
+    for (let k = 0; k < nv * nv; k++) Rt[k] += t * Dr[k];
+    if (isPositiveDefinite(Rt, nv)) break;
+  }
+  const Mt = Float64Array.from(M);
+  for (let f = 0; f < ny; f++) Mt[f * ny + f] += tau * wdiag[f];
+  // Symmetric diagonal scaling (rows and columns of the constituent block by 1/sqrt(diagonal)): the
+  // diagonal of M is ~y for trace constituents, and unscaled pivoting loses their steps to round-off.
+  const sc = new Float64Array(ny);
+  for (let f = 0; f < ny; f++) sc[f] = 1 / Math.sqrt(Math.abs(Mt[f * ny + f]) + wdiag[f] + MFLOOR);
   const B = new Float64Array(m * m);
-  for (let f = 0; f < ny; f++) for (let j = 0; j < ny; j++) B[f * m + j] = Mt[f * ny + j];
+  for (let f = 0; f < ny; f++) for (let j = 0; j < ny; j++) B[f * m + j] = sc[f] * Mt[f * ny + j] * sc[j];
   for (let s = 0; s < S; s++) {
     const sub = ph.subs[s];
     for (let f = sub.off; f < sub.off + sub.n; f++) {
-      B[f * m + ny + s] = y[f];
-      B[(ny + s) * m + f] = y[f];
+      B[f * m + ny + s] = sc[f] * y[f];
+      B[(ny + s) * m + f] = sc[f] * y[f];
     }
   }
   const F = luFactor(B, m);
   if (!F) return null;
   const rhs = new Float64Array(m);
-  for (let f = 0; f < ny; f++) rhs[f] = -y[f] * g[f];
+  for (let f = 0; f < ny; f++) rhs[f] = -sc[f] * y[f] * g[f];
   const xc = luSolve(F, rhs);
-  const c = Float64Array.from(xc.subarray(0, ny));
+  const c = new Float64Array(ny);
+  for (let f = 0; f < ny; f++) c[f] = sc[f] * xc[f];
   const C = new Float64Array(ny * K);
   for (let j = 0; j < K; j++) {
     const r = new Float64Array(m);
-    for (let f = 0; f < ny; f++) if (ph.flatEl[f] === j) r[f] = y[f] * ph.flatSite[f];
+    for (let f = 0; f < ny; f++) if (ph.flatEl[f] === j) r[f] = sc[f] * y[f] * ph.flatSite[f];
     const xj = luSolve(F, r);
-    for (let f = 0; f < ny; f++) C[f * K + j] = xj[f];
+    for (let f = 0; f < ny; f++) C[f * K + j] = sc[f] * xj[f];
   }
   return { c, C };
 }
@@ -246,23 +293,45 @@ export function solveMultiphase(opts) {
   };
   const history = [];
   let insts = [];
+  // Instances of one phase with the same composition are one instance (their phase rows coincide).
+  const merged = [];
   for (const q of opts.instances) {
     const ph = phases[q.pi];
     if (!ph || !(q.L > 0)) continue;
-    const y = Float64Array.from(q.y);
-    insts.push({ pi: q.pi, ph, y, L: q.L, neg: 0 });
+    const same = merged.find(
+      (m) => m.pi === q.pi && m.y.every((v, f) => Math.abs(v - q.y[f]) < 1e-6),
+    );
+    if (same) same.L += q.L;
+    else merged.push({ pi: q.pi, y: q.y, L: q.L, fresh: q.fresh });
   }
+  for (const q of merged) {
+    const ph = phases[q.pi];
+    // Constituents at exactly zero (endmembers in a column basis) start at a small floor: the log-space
+    // step cannot leave an exact zero, and a zero would be accepted as converged.
+    const y = Float64Array.from(q.y, (v) => Math.max(v, Y_START_FLOOR));
+    renormalise(ph, y);
+    insts.push({ pi: q.pi, ph, y, L: q.L, neg: 0, fresh: !!q.fresh });
+  }
+  // Drops the instance with the smallest amount. A fresh instance (just found by a global scan) is
+  // dropped only when no other instance is left to drop, so that it gets a chance to grow.
   const dropSmallest = () => {
     let k = -1;
     let best = Infinity;
+    let kOld = -1;
+    let bestOld = Infinity;
     insts.forEach((q, p) => {
       const v = q.L * q.ph.natoms(q.y);
       if (v < best) {
         best = v;
         k = p;
       }
+      if (!q.fresh && v < bestOld) {
+        bestOld = v;
+        kOld = p;
+      }
     });
-    if (k >= 0) insts.splice(k, 1);
+    const drop = kOld >= 0 ? kOld : k;
+    if (drop >= 0) insts.splice(drop, 1);
   };
   let reason = 'iteration limit';
   let iters = 0;
@@ -277,7 +346,7 @@ export function solveMultiphase(opts) {
     }
     let data = null;
     let sol = null;
-    // Dimension: a singular global system drops the smallest instance and retries.
+    // A singular global system (or one with more phases than elements) drops an instance and retries.
     for (;;) {
       if (insts.length === 0) break;
       data = [];
@@ -328,7 +397,12 @@ export function solveMultiphase(opts) {
         z[f] = v;
         const a = Math.abs(v);
         if (a > maxZ) maxZ = a;
-        if (q.y[f] > 1e-12 && a > maxZbound) maxZbound = a;
+        // Constituents at the floor (y <= 1e-12) must not want to grow; shrinking is blocked by the floor.
+        if (q.y[f] > 1e-12) {
+          if (a > maxZbound) maxZbound = a;
+        } else if (v > maxZbound) {
+          maxZbound = v;
+        }
       }
       zs.push(z);
     }
@@ -346,12 +420,23 @@ export function solveMultiphase(opts) {
     }
     mu = sol.mu;
     history.push({ it, maxZ: maxZbound, massRes, phRes, P });
-    if (opts.trace) opts.trace(history[history.length - 1]);
+    if (opts.trace) opts.trace(history[history.length - 1], { zs, insts, mu: sol.mu, dLh: sol.dLh });
     if (maxZbound < 1e-7 && massRes < 1e-11 && phRes < 1e-6) {
       reason = 'converged';
       break;
     }
-    const s = maxZ > Z_DAMP ? Z_DAMP / maxZ : 1;
+    // Global damping from the constituents above the floor; a constituent at the floor is limited by
+    // the per-entry clip alone (otherwise one trace constituent would stall every other step).
+    let maxZdamp = 0;
+    for (let p = 0; p < P; p++) {
+      const q = insts[p];
+      for (let f = 0; f < q.y.length; f++) if (q.y[f] > 1e-12) maxZdamp = Math.max(maxZdamp, Math.abs(zs[p][f]));
+    }
+    // The amount step is limited to one total charge per iteration (same factor for y and L).
+    let maxdL = 0;
+    for (let p = 0; p < P; p++) maxdL = Math.max(maxdL, Math.abs(sol.dLh[p]));
+    const sL = maxdL > 1 ? 1 / maxdL : 1;
+    const s = Math.min(maxZdamp > Z_DAMP ? Z_DAMP / maxZdamp : 1, sL);
     for (let p = 0; p < P; p++) {
       const q = insts[p];
       const z = zs[p];
@@ -366,7 +451,12 @@ export function solveMultiphase(opts) {
       else q.neg = 0;
       q.L = Math.max(Lnew, 0.1 * q.L);
     }
+    for (const q of insts) q.fresh = false;
     insts = insts.filter((q) => q.neg < 3 && q.L * q.ph.natoms(q.y) >= 1e-9 * ntot);
+    if (insts.some((q) => !Number.isFinite(q.L) || q.L > 1e3 * ntot)) {
+      reason = 'diverged';
+      break;
+    }
     if (insts.length === 0) {
       reason = 'all phases vanished';
       break;
