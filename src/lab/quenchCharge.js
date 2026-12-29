@@ -49,11 +49,39 @@ export function elementInfo(EL) {
 }
 export const massOf = (EL) => elementInfo(EL).mass_u;
 
+// Bath names as the page shows them (the quench table of src/model/quench.js has longer labels).
+const BATH_NAME = { water: 'water', brine: 'brine', oil: 'slow oil', oilFast: 'fast oil', airFan: 'fan', airStill: 'still air' };
+
 export function liquidOf(list) {
   let s = 0;
   for (const p of list ?? []) if (isLiquidName(p.name)) s += p.frac ?? 0;
   return s;
 }
+
+// Identity of a phase: its name and its richest element (by wt, or by x when there is no wt). Two phases with the same
+// structure (two FCC_A1 copies, a copper-rich fcc and an iron-rich fcc) are different phases; the name alone is not an identity.
+export function richestOf(p) {
+  const comp = p?.w && Object.keys(p.w).length ? p.w : (p?.x ?? {});
+  let top = '', best = -Infinity;
+  for (const [el, v] of Object.entries(comp)) if (v > best) { best = v; top = el; }
+  return top;
+}
+// One key per entry of a phase list: name|richest element, with #2, #3 for a repeat of the same identity in one list.
+export function phaseKeys(list) {
+  const seen = new Map();
+  return (list ?? []).map((p) => {
+    const base = `${p.name}|${richestOf(p)}`;
+    const k = seen.get(base) ?? 0;
+    seen.set(base, k + 1);
+    return k ? `${base}#${k + 1}` : base;
+  });
+}
+const PHASE_FRAC_SIG = 1e-4;     // phases below this fraction do not count for the phase set of a point
+const lerpMap = (a = {}, b = {}, t) => {
+  const out = {};
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) out[k] = (a[k] ?? 0) + t * ((b[k] ?? 0) - (a[k] ?? 0));
+  return out;
+};
 
 // lowest index i with arr[i] <= v < arr[i+1] (clamped to the ends)
 function seg(arr, v) {
@@ -80,6 +108,15 @@ export class PathCurve {
     this.H = Float64Array.from(H, (h) => h / this.massKg);
     this.phases = phases;
     this.n = n;
+    // per point: phases keyed by identity (name|richest element), and the phase set used to decide interpolation
+    this.keyed = phases.map((list) => {
+      const keys = phaseKeys(list);
+      return new Map(list.map((p, i) => [keys[i], p]));
+    });
+    this.sig = phases.map((list) => {
+      const keys = phaseKeys(list);
+      return list.map((p, i) => (p.frac > PHASE_FRAC_SIG ? keys[i] : null)).filter(Boolean).sort().join('|');
+    });
     // solidus: highest T with no liquid; liquidus: lowest T with all liquid (derived from the phases)
     let sol = T[0], liq = T[T.length - 1];
     const lf = phases.map(liquidOf);
@@ -94,7 +131,30 @@ export class PathCurve {
   tAtH(h) { const i = seg(this.H, h), T = this.T, H = this.H; return T[i] + (h - H[i]) * (T[i + 1] - T[i]) / (H[i + 1] - H[i]); }   // K
   dTdH(h) { const i = seg(this.H, h); return (this.T[i + 1] - this.T[i]) / (this.H[i + 1] - this.H[i]); }   // K per (J/kg)
   index(TK) { const i = seg(this.T, TK); return TK - this.T[i] > this.T[i + 1] - TK ? i + 1 : i; }
-  phasesAt(TK) { return this.phases[this.index(TK)]; }
+  // Phase fractions at TK as the solver path gives them: interpolated between points with the same phase set, the nearer
+  // point otherwise (src/thermo/path.js pathAt). Outside the path the end points are used (no extrapolation).
+  // Same rule as src/thermo/path.js pathAt, but phases are matched by identity (name|richest element), so two phases of one
+  // structure stay two phases. Fractions and compositions are linear between two points with the same phase set;
+  // otherwise the nearer point's phases are used.
+  phasesAt(TK) {
+    const T = this.T, m = T.length;
+    const Tc = Math.min(Math.max(TK, T[0]), T[m - 1]);
+    const i = Tc >= T[m - 1] ? m - 2 : seg(T, Tc);
+    const t = (Tc - T[i]) / (T[i + 1] - T[i]);
+    const a = this.keyed[i], b = this.keyed[i + 1];
+    if (this.sig[i] === this.sig[i + 1]) {
+      const out = [];
+      for (const k of new Set([...a.keys(), ...b.keys()])) {
+        const qa = a.get(k), qb = b.get(k);
+        const frac = (qa?.frac ?? 0) + t * ((qb?.frac ?? 0) - (qa?.frac ?? 0));
+        if (frac <= 1e-12) continue;
+        const ref = qa ?? qb;
+        out.push({ name: ref.name, label: ref.label, frac, x: lerpMap(qa?.x, qb?.x, t), w: lerpMap(qa?.w, qb?.w, t) });
+      }
+      return out;
+    }
+    return [...(t <= 0.5 ? a : b).values()].map((p) => ({ name: p.name, label: p.label, frac: p.frac, x: { ...p.x }, w: { ...p.w } }));
+  }
   liquidFracAt(TK) { return liquidOf(this.phasesAt(TK)); }
   // non-liquid phases with a positive fraction at index i
   solidsAtIndex(i) { return this.phases[i].filter((p) => !isLiquidName(p.name) && p.frac > 1e-9); }
@@ -167,7 +227,8 @@ export function runQuench({ path, T0K, diameter_mm, bath = 'water', tEndS = null
     T0 = Math.min(Math.max(T0, curve.Tmin), curve.Tmax);
   }
   const startLiquid = curve.liquidFracAt(T0) > 1e-6;
-  if (curve.phases.some((list) => list.filter((p) => isLiquidName(p.name) && p.frac > 1e-3).length >= 2)) {
+  // two liquids only matter when the bar starts molten: a solid start cannot separate into layers
+  if (curve.phasesAt(T0).filter((p) => isLiquidName(p.name) && p.frac > 1e-3).length >= 2) {
     warnings.push('the two liquids would separate into layers; the bar is computed as if they stayed mixed');
   }
   if (startLiquid) warnings.push('the start is (partly) liquid: freezing follows the equilibrium path and segregation is ignored');
@@ -384,6 +445,8 @@ export function runQuench({ path, T0K, diameter_mm, bath = 'water', tEndS = null
         ? [{ label: 'ferrite', frac: (XF[i] + unconverted) * aust }, { label: 'pearlite', frac: XP[i] * aust }, { label: 'bainite', frac: XB[i] * aust },
           { label: 'martensite', frac: mart * aust }, { label: 'retained austenite', frac: retKeep * aust }, ...asp.carried]
         : [{ label: 'ferrite', frac: unconverted * aust }, { label: 'martensite', frac: mart * aust }, { label: 'retained austenite', frac: retKeep * aust }, ...asp.carried];
+      // every product of the austenite carries the austenite's composition (not the composition of another fcc)
+      for (const q of list) if (!asp.carried.includes(q)) { q.x = asp.aust.x; q.w = asp.aust.w; }
       const resid = unconverted > 0 ? ` Untransformed austenite (no carbon, so no Ms steel correlation, Ms ${Ms.toFixed(0)} C far above the bath) is taken as ferrite: assumption.` : '';
       return {
         products: normalise(list.filter((p) => p.frac > 1e-12)),
@@ -415,7 +478,7 @@ export function runQuench({ path, T0K, diameter_mm, bath = 'water', tEndS = null
     : 'Hardness is not modelled for this charge.';
 
   return {
-    bathKey, bathLabel: Q.label ?? bathKey, diameter_mm, T0K: T0, runTimeS: t,
+    bathKey, bathLabel: BATH_NAME[bathKey] ?? Q.label ?? bathKey, diameter_mm, T0K: T0, runTimeS: t,
     regime: asp ? (belowRange ? 'below austenite' : 'austenite') : 'other solid',
     t: out.t, surface: out.surface, mid: out.mid, center: out.center,
     positions, hardnessNote, warnings, energyClosure,

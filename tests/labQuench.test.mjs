@@ -4,14 +4,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { runQuench } from '../src/lab/quenchCharge.js';
+import { runQuench, PathCurve } from '../src/lab/quenchCharge.js';
 import { createCharge } from '../src/lab/charge.js';
 import { createSolver } from '../src/thermo/equilibrium.js';
 import { computePath } from '../src/thermo/path.js';
 import { ELEMENTS } from '../src/data/elements.js';
 
 const massOf = (EL) => ELEMENTS[EL[0] + EL.slice(1).toLowerCase()].mass_u;
-const BATH_LABEL = 'Bucket of water (20 C, still)';
+const BATH_LABEL = 'water';
 
 const ALLOYS = {
   '1020': { FE: 99.35, C: 0.2, MN: 0.45 },
@@ -279,4 +279,37 @@ test('grey iron with graphite allowed: GRAPHITE is carried through the quench as
   const graphite = surfaceOf(r).products.find((q) => q.name === 'GRAPHITE' || /graphite/.test(q.label));
   assert.ok(graphite && graphite.frac > 0.01, `graphite in the products ${JSON.stringify(surfaceOf(r).products)}`);
   assert.ok(r.energyClosure.relativeResidual < 1e-9);
+});
+
+// ---- phase identity, fractions, and the diamond / cementite check (added with the one-lab fixes) ----
+const sumFrac = (list) => list.reduce((a, q) => a + q.frac, 0);
+const FE_C_CU = { FE: 100, C: 1, CU: 30 };
+
+test('Fe + 1 C + 30 Cu at 900 C: two fcc phases are listed, fractions sum to 100 %, and the quench keeps the austenite composition', async () => {
+  const ch = await chargeAt(FE_C_CU, 1173.15);
+  const phases = ch.state().phases;
+  const names = phases.map((q) => q.display);
+  assert.ok(names.includes('iron-rich fcc (austenite)'), `iron-rich fcc listed: ${names.join(', ')}`);
+  assert.ok(names.includes('copper-rich fcc'), `copper-rich fcc listed: ${names.join(', ')}`);
+  assert.ok(Math.abs(sumFrac(phases) - 1) < 1e-6, `fractions at 900 C sum to ${sumFrac(phases)}`);
+  const aust = phases.find((q) => q.display === 'iron-rich fcc (austenite)');
+  assert.ok(aust.frac > 0.7, `austenite fraction ${aust.frac}`);
+  ch.quench({ diameter_mm: 10, bath: 'water' });
+  const fz = ch.state().phases;
+  assert.ok(Math.abs(sumFrac(fz) - 1) < 1e-6, `quenched fractions sum to ${sumFrac(fz)}`);
+  const mart = fz.find((q) => q.name === 'MARTENSITE');
+  assert.ok(mart, `martensite present: ${fz.map((q) => q.name).join(', ')}`);
+  assert.ok((mart.w.FE ?? 0) > 0.85 && (mart.w.CU ?? 0) < 0.15, `martensite carries the austenite composition: ${JSON.stringify(mart.w)}`);
+  for (const q of fz.filter((q) => /retained|FCC/.test(q.name) && q.name !== 'FCC_A1')) {
+    assert.ok((q.w.FE ?? 0) > 0.85, `${q.name} carries the iron-rich composition: ${JSON.stringify(q.w)}`);
+  }
+  // the solid start (900 C) is not a melt: no false two-liquid warning
+  assert.ok(!ch.state().frozen.warnings.some((w) => /separate into layers/.test(w)), 'no two-liquid warning from a solid start');
+});
+
+test('Fe-0.8C with graphite suspended: ferrite and cementite at 25 C (no other carbon-bearing phase)', async () => {
+  const p = await pathFor('fe08c-nograph', { FE: 99.2, C: 0.8 });   // graphite suspended (default)
+  const ph = new PathCurve(p).phasesAt(298.15).filter((q) => q.frac > 0.01);
+  const names = ph.map((q) => q.name).sort();
+  assert.deepEqual(names, ['BCC_A2', 'CEMENTITE'], `phases at 25 C: ${names.join(', ')}`);
 });

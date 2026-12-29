@@ -3,8 +3,9 @@
 // makePhase(db, name, elements) -> phase | null
 //   phase.N(y, out?)      atoms of each chosen element per formula unit (array length nEl)
 //   phase.natoms(y)       atoms per formula unit
-//   phase.at(T)           { G(y), dG(y, out), dGex(y, out) }   J per formula unit; dG fills out and returns G;
-//                         dGex is the excess part only (no RT sum a y ln y), accepts unnormalised y
+//   phase.at(T)           { G(y), dG(y, out), dGex(y, out), dGdT(y) }   J per formula unit; dG fills out and returns G;
+//                         dGex is the excess part only (no RT sum a y ln y), accepts unnormalised y;
+//                         dGdT(y) is the analytic T derivative at fixed y (segment containing T, magnetic term included)
 //   phase.endmembers      flat-index arrays, one per endmember (one constituent per sublattice)
 //   phase.missing         endmember labels without a G parameter (penalised by +1e5 J per atom)
 //
@@ -39,6 +40,15 @@ function basisValues(bases, T, out) {
   for (let i = 0; i < bases.length; i++) {
     const b = bases[i];
     out[i] = b.k === 0 ? 1 : b.k === 1 ? T : b.k === 2 ? T * Math.log(T) : Math.pow(T, b.n);
+  }
+  return out;
+}
+
+// d/dT of each basis function at T (for dG/dT at fixed y).
+function basisDerivs(bases, T, out) {
+  for (let i = 0; i < bases.length; i++) {
+    const b = bases[i];
+    out[i] = b.k === 0 ? 0 : b.k === 1 ? 1 : b.k === 2 ? Math.log(T) + 1 : b.n * Math.pow(T, b.n - 1);
   }
   return out;
 }
@@ -261,6 +271,7 @@ export function makePhase(db, name, elements) {
   const bmT = terms[2];
   const mag = spec.mag || null;
   const bv = new Float64Array(bases.length);
+  const bvd = new Float64Array(bases.length);
   const gradTC = new Float64Array(ny);
   const gradBM = new Float64Array(ny);
   let cacheT = NaN;
@@ -269,10 +280,53 @@ export function makePhase(db, name, elements) {
   function at(T) {
     if (T === cacheT) return cacheAt;
     basisValues(bases, T, bv);
+    basisDerivs(bases, T, bvd);
     const pv = new Float64Array(P.length);
+    // dpv: d/dT of each parameter in the segment that contains T (the same segment valueAt uses).
+    const dpv = new Float64Array(P.length);
     for (let q = 0; q < P.length; q++) {
-      pv[q] = P[q].c !== undefined ? P[q].c : valueAt(db, P[q].v, T, bv);
+      if (P[q].c !== undefined) {
+        pv[q] = P[q].c;
+      } else {
+        pv[q] = valueAt(db, P[q].v, T, bv);
+        dpv[q] = valueAt(db, P[q].v, T, bvd);
+      }
     }
+    // Analytic dG/dT at fixed y (J/mol per formula unit): ideal entropy, parameter derivatives, and the magnetic term
+    // through tau = T / TC(y, T) and BM(y, T), with the chain rule on ln(BM + 1) g(tau).
+    const dGdTfn = (y) => {
+      let dG = 0;
+      for (const sub of subs) {
+        const end = sub.off + sub.n;
+        for (let f = sub.off; f < end; f++) {
+          const yy = y[f] > YMIN ? y[f] : YMIN;
+          dG += sub.site * yy * Math.log(yy);
+        }
+      }
+      dG = R * dG + termsEval(gT, dpv, y, null);
+      if (mag) {
+        const tcRaw = termsEval(tcT, pv, y, null);
+        const bmRaw = termsEval(bmT, pv, y, null);
+        const tcRawD = termsEval(tcT, dpv, y, null);
+        const bmRawD = termsEval(bmT, dpv, y, null);
+        const afm = mag.afm;
+        let sTC = 1;
+        let sBM = 1;
+        if (tcRaw < 0 && afm) sTC = 1 / afm;
+        if (bmRaw < 0 && afm) sBM = 1 / afm;
+        const tc = tcRaw * sTC;
+        const bm = bmRaw * sBM;
+        if (tc > 0 && bm > 0) {
+          const dtc = tcRawD * sTC;
+          const dbm = bmRawD * sBM;
+          magEval(T / tc, mag.p);
+          const lnb = Math.log(bm + 1);
+          const dtau = 1 / tc - (T * dtc) / (tc * tc);
+          dG += R * (lnb * magG + T * ((dbm / (bm + 1)) * magG + lnb * magDG * dtau));
+        }
+      }
+      return dG;
+    };
     const RT = R * T;
     // ideal = false evaluates the excess part only (no RT sum a y ln y), for the Newton solver.
     const evalFn = (y, out, ideal = true) => {
@@ -324,6 +378,7 @@ export function makePhase(db, name, elements) {
       G: (y) => evalFn(y, null),
       dG: (y, out) => evalFn(y, out),
       dGex: (y, out) => evalFn(y, out, false),
+      dGdT: (y) => dGdTfn(y),
     };
     cacheT = T;
     return cacheAt;

@@ -44,6 +44,9 @@ DB_FILES = {'mc_fe': 'mc_fe_v2062.tdb', 'mc_al': 'mc_al_v2037.tdb', 'mc_ni': 'mc
             'solder': 'solder.tdb'}
 DB_SUFFIX = {'mc_fe': 'FE', 'mc_al': 'AL', 'mc_ni': 'NI', 'solder': 'SOLDER'}
 MCAL_RENAME = {'SI_DIAMOND_A4': 'DIAMOND_A4', 'CBCC_A12': 'ALPHA_MN', 'CUB_A13': 'BETA_MN'}
+# Species removed from a phase's constituents (and its parameters). Diamond is the metastable carbon structure: with
+# graphite suspended, carbon must not go into it below 572 C, so C is not a constituent of DIAMOND_A4 here.
+DROP_SPECIES = {'DIAMOND_A4': frozenset(['C'])}
 
 SOLUTION = ['LIQUID', 'FCC_A1', 'BCC_A2', 'HCP_A3']
 SOLUTION_SITES = {'LIQUID': [1.0], 'FCC_A1': [1.0, 1.0], 'BCC_A2': [1.0, 3.0], 'HCP_A3': [1.0, 0.5]}
@@ -732,7 +735,8 @@ def main(argv=None):
                 for sp in cons[k]:
                     if sp not in union_orig[k]:
                         union_orig[k].append(sp)
-        filt = [[sp for sp in union_orig[k] if sp in KEEP_SET or sp == 'VA'] for k in range(nsub)]
+        dropped = DROP_SPECIES.get(fn, frozenset())
+        filt = [[sp for sp in union_orig[k] if (sp in KEEP_SET and sp not in dropped) or sp == 'VA'] for k in range(nsub)]
         bad = None
         if usable == 0:
             bad = 'no usable CONSTITUENT statement'
@@ -780,6 +784,9 @@ def main(argv=None):
             non_va = set(sp for sp in species if sp != 'VA')
             if not non_va:
                 stats['param: VA only'] += 1
+                continue
+            if non_va & DROP_SPECIES.get(fn, frozenset()):
+                stats['param: species dropped for this phase'] += 1
                 continue
             if any(sp not in KEEP_SET for sp in non_va):
                 stats['param: dropped species'] += 1

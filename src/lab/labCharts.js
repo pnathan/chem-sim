@@ -52,30 +52,39 @@ function shadeHex(hex, k) {
   return `#${[m(r), m(g), m(b)].map((c) => c.toString(16).padStart(2, '0')).join('')}`;
 }
 
-export function phaseColour(name = '', k = 0) {
-  const base = phaseColourBase(name, k);
+// Colour of a phase by its name, its copy number k and its richest element (the second part of its key). Muted
+// metallographic tones: light greys and tans for the matrix phases, one accent per second phase.
+// The richest element of a phase, from its key (name|richest element[#copy]).
+export function richOfKey(p) { return String(p?.key ?? '').split('|')[1]?.replace(/#.*$/, '') ?? ''; }
+
+export function phaseColour(name = '', k = 0, rich = '') {
+  const base = phaseColourBase(name, k, rich);
   return k && !String(name).toUpperCase().startsWith('LIQUID') ? shadeHex(base, k) : base;
 }
 
-function phaseColourBase(name = '', k = 0) {
+// Element tint for a phase rich in an element with no phase colour of its own: the element colour, greyed.
+function tint(el) {
+  const hex = ELEMENT_TINT[el] ?? '#9aa0aa';
+  return hex;
+}
+const ELEMENT_TINT = { CU: '#c98a4e', PB: '#8c93a2', SN: '#c3c8d0', ZN: '#a9b68c', AL: '#b9c9d8', NI: '#b3b59c', AG: '#d0d4da', SI: '#a9a79a', MG: '#b8c4a8', SB: '#8f8a9e', BI: '#a68fa3' };
+
+function phaseColourBase(name = '', k = 0, rich = '') {
   const n = String(name).toUpperCase();
-  if (n.startsWith('LIQUID')) return ['#ff8c50', '#ffc09a', '#d9683a'][k % 3];
-  if (n.startsWith('FCC')) return '#6fb3ff';
-  if (n.startsWith('BCC')) return '#9bd3a0';
-  if (n.startsWith('HCP')) return '#c7a1ff';
-  if (/MARTENS|MART/.test(n)) return '#e0508a';
-  if (/PEARL/.test(n)) return '#c9a66b';
-  if (/BAINIT/.test(n)) return '#c46b6b';
-  if (/FERRIT/.test(n)) return '#9bd3a0';
-  if (/RETAINED/.test(n)) return '#6fb3ff';
-  if (/M7C3|M3C|CARBIDE/.test(n)) return '#a08cd0';
-  if (/CEMENT|FE3C|M3C|CARB/.test(n)) return '#e0c85a';
-  if (/GRAPH/.test(n)) return '#7a7f8c';
-  // unknown names: a stable colour from the name, as hex so that the microscope can use it
-  let h = 0;
-  for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) % 360;
-  const f = (k) => { const a = 0.45 * Math.min(0.6, 1 - 0.6); const q = (k + h / 30) % 12; const c = 0.6 - a * Math.max(-1, Math.min(q - 3, 9 - q, 1)); return Math.round(255 * c); };
-  return `#${[f(0), f(8), f(4)].map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+  if (n.startsWith('LIQUID')) return ['#d98a5a', '#e9b58e', '#b76a48'][k % 3];
+  if (/RETAINED/.test(n)) return '#d8cfbb';
+  if (/MARTENS|MART/.test(n)) return '#7a7468';
+  if (/PEARL/.test(n)) return '#8f7a5a';
+  if (/BAINIT/.test(n)) return '#86786a';
+  if (/FERRIT/.test(n)) return '#e2d6b5';
+  if (/GRAPH/.test(n)) return '#2e3238';
+  if (/M7C3|M3C|M23|M6C|CARBIDE/.test(n)) return '#9b8fb0';
+  if (/CEMENT|FE3C/.test(n)) return '#e4c46a';
+  if (n.startsWith('FCC') || n.startsWith('BCC') || n.startsWith('HCP')) {
+    if (!rich || rich === 'FE') return n.startsWith('FCC') ? '#cdd5de' : n.startsWith('BCC') ? '#e2d6b5' : '#b7a6cf';
+    return tint(rich);
+  }
+  return tint(rich);
 }
 
 const BG = '#0b0f16', GRID = '#1f2633', TXT = '#8a94a6';
@@ -178,7 +187,7 @@ export function drawPhasesVsT(canvas, path, TC) {
     return list.map((p) => {
       const k = seen[p.name] = (seen[p.name] ?? -1) + 1;
       const key = k ? `${p.name}#${k}` : p.name;
-      if (!info[key]) { keys.push(key); info[key] = { key, name: p.name, label: (p.label || p.name) + (k ? ' (second)' : ''), colour: phaseColour(p.name, k) }; }
+      if (!info[key]) { keys.push(key); info[key] = { key, name: p.name, label: (p.label || p.name) + (k ? ' (second)' : ''), colour: phaseColour(p.name, k, richOfKey(p)) }; }
       return { key, frac: p.frac };
     });
   });

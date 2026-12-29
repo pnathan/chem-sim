@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { OrbitControls } from '../../vendor/three/OrbitControls.js';
 import { chargeColor, smoothstep } from '../render/color.js';
 import { mulberry32 } from '../util/rng.js';
-import { ELEMENT_COLOUR } from './labCharts.js';
+import { ELEMENT_COLOUR, hexToRgb } from './labCharts.js';
 
 const CRUCIBLE_R = 0.085;
 const METAL_R = 0.077;
@@ -19,6 +19,17 @@ const V_FULL_CM3 = 120;      // metal volume that fills the crucible to the draw
 const DROP_S = 1.2;
 const RETURN_S = 0.9;
 const ORE = [0.3, 0.29, 0.28];
+// Base colour of a liquid layer: the metal colour of its richest element (by wt%, from L.w when the caller passes it).
+// Without a composition each layer gets its own fixed hue, so the two layers never look alike.
+const LAYER_FALLBACK = ['#8aa4c8', '#d9a066'];
+function layerMetal(L, i) {
+  let hex = null;
+  if (L.w) {
+    const top = Object.entries(L.w).sort((a, b) => b[1] - a[1])[0];
+    if (top && top[1] > 0) hex = ELEMENT_COLOUR[top[0]] ?? null;
+  }
+  return hexToRgb(hex ?? LAYER_FALLBACK[i % LAYER_FALLBACK.length]).map((v) => v / 255);
+}
 
 export function createBenchScene(container) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -118,6 +129,11 @@ export function createBenchScene(container) {
   const poolGeo = track(new THREE.CylinderGeometry(METAL_R, METAL_R, 1, 56, 1, false));
   const poolMats = [0, 1].map(() => track(new THREE.MeshStandardMaterial({ color: 0xff8c50, emissive: 0xff5a1a, emissiveIntensity: 0.4, roughness: 0.8, metalness: 0 })));
   const pools = poolMats.map((mat) => { const pm = track(new THREE.Mesh(poolGeo, mat)); pm.visible = false; scene.add(pm); return pm; });
+  // the interface between the two layers: a thin bright disc, so the boundary reads at any angle
+  const seatMat = track(new THREE.MeshStandardMaterial({ color: 0xfff3dc, emissive: 0xffe0a0, emissiveIntensity: 1.0, roughness: 0.3 }));
+  const seam = track(new THREE.Mesh(new THREE.CylinderGeometry(METAL_R + 0.0018, METAL_R + 0.0018, 0.0035, 56, 1, false), seatMat));
+  seam.visible = false;
+  scene.add(seam);
 
   // pour beads
   const beadGeo = track(new THREE.SphereGeometry(0.0065, 8, 6));
@@ -190,7 +206,8 @@ export function createBenchScene(container) {
     }
   }
 
-  // update({ TC, liquidFrac, liquids: [{key, label, density, frac}], elements: [{el, colour, frac}], amount (g),
+  // update({ TC, liquidFrac, liquids: [{key, label, density, frac, w?}], elements: [{el, colour, frac}], amount (g),
+  //          w = wt% per element of that liquid layer (sets its base colour);
   //          power_kW, dt, barParked, frozen })
   function update({ TC = 25, liquidFrac = 0, liquids = [], elements = [], amount = 0, power_kW = 0, dt = 0, barParked = false, frozen = null }) {
     lastElements = elements;
@@ -241,7 +258,7 @@ export function createBenchScene(container) {
     const liq = liquids.filter((l) => l.frac > 0.001).sort((a, b) => b.density - a.density);
     const liqSum = liq.reduce((a, l) => a + l.frac, 0) || 1;
     const meltH = frozen ? 0 : Math.min(1, liquidFrac) * (0.012 + 0.05 * Math.min(1, volFrac * 2.2));
-    let yBase = 0.002;
+    let yBase = 0.002, seamY = null;
     pools.forEach((pm, i) => {
       const L = liq[i];
       if (!L || meltH <= 0) { pm.visible = false; return; }
@@ -249,13 +266,21 @@ export function createBenchScene(container) {
       pm.visible = true;
       pm.scale.set(1, h, 1);
       pm.position.set(0, yBase + h / 2, 0);
-      // one emissive colour for the whole layer: the top and the side differ only by soft shading
-      const dark = i === 0 ? 0.85 : 1.0;
-      pm.material.color.setRGB(hot[0] * 0.55 * dark, hot[1] * 0.5 * dark, hot[2] * 0.4 * dark);
-      pm.material.emissive.setRGB(hot[0], hot[1] * 0.6, hot[2] * 0.3);
-      pm.material.emissiveIntensity = 0.25 + 0.35 * smoothstep(900, 1500, TC);
+      // each layer: the metal colour of its richest element, pulled towards the temperature glow
+      const metal = layerMetal(L, i);
+      const glowMix = 0.22 + 0.2 * smoothstep(800, 1400, TC);
+      const c = metal.map((v, k) => v + (hot[k] - v) * glowMix);
+      pm.material.color.setRGB(c[0], c[1], c[2]);
+      // the denser (bottom) layer is duller and glows less; the lighter top layer is glossier and brighter
+      const g = smoothstep(900, 1500, TC);
+      pm.material.emissive.setRGB(hot[0] * 0.8, hot[1] * 0.5, hot[2] * 0.3);
+      pm.material.emissiveIntensity = (i === 0 ? 0.1 : 0.32) * g + 0.12;
+      pm.material.roughness = i === 0 ? 0.8 : 0.35;
+      if (i === 0) seamY = yBase + h;
       yBase += h;
     });
+    seam.visible = seamY !== null && pools[1].visible;
+    if (seam.visible) seam.position.set(0, seamY, 0);
     layerLabels = pools.map((pm, i) => ({ i, visible: pm.visible, label: liq[i] ? `${liq[i].label} (${(liq[i].frac * 100).toFixed(0)}%)` : '', y: pm.position.y + (pm.scale.y || 0) / 2 }));
 
     // pour stream

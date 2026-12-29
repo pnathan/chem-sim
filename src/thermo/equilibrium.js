@@ -359,8 +359,6 @@ class Master {
 const SAMPLES = 200;
 const NODE_DT = 150; // temperature spacing of the cached sample-G nodes (K)
 const NEG_CHECK_F = 30; // J per mole of atoms: samples below this are checked exactly
-const LOCAL_F = 2000; // J per mole of atoms: light scans refine every phase whose best sample is below this
-const LIGHT_PHASES = 6; // light scan: local minimisation for this many phases with the lowest sampled F
 const EARLY_ROUNDS = 12; // column generation rounds before the early stop (see runCG)
 const EARLY_F = 200; // J per mole of atoms: early stop once the best driving force is above -EARLY_F
 const NEWTON_REPEATS = 10; // Newton solves per call (each followed by a global scan)
@@ -680,14 +678,9 @@ function equilibrate(db, phasesFor, opts) {
       scores.push({ pi, sc });
     }
     // Light scan: local minimisation only for the phases with the lowest sampled F.
-    // Light scan: local minimisation for the phases whose best sample is within LOCAL_F of the plane
-    // (at least the LIGHT_PHASES lowest). Sampling alone can miss a phase, so the threshold is loose.
-    let localSet = null;
-    if (light) {
-      const order = scores.slice().sort((a, b) => a.sc.bestF - b.sc.bestF);
-      localSet = new Set(order.slice(0, LIGHT_PHASES).map((o) => o.pi));
-      for (const o of order) if (o.sc.bestF < LOCAL_F) localSet.add(o.pi);
-    }
+    // Light scan: every phase gets local minimisation from 4 starts (the final verification of a Newton result
+    // uses this too). Sampling alone misses phases: at 1620 K in 304 steel the BCC driving force is found only by
+    // local minimisation, and a sampled screen returned a metastable single-phase FCC state as converged.
     for (const { pi, sc } of scores) {
       for (const y of sc.negs) {
         const c = columnOf(pi, y);
@@ -699,7 +692,6 @@ function equilibrate(db, phasesFor, opts) {
           if (addColumn(pi, y, c) >= 0) added++;
         }
       }
-      if (localSet && !localSet.has(pi)) continue;
       for (const cand of price(pi, mu, sc.cands)) {
         const c = columnOf(pi, cand.y);
         let rc = c.g;
@@ -1053,7 +1045,8 @@ function equilibrate(db, phasesFor, opts) {
     };
   });
 
-  // Enthalpy: H = G - T dG/dT at fixed y (central difference over 1 K).
+  // Enthalpy: H = G - T dG/dT at fixed y. dG/dT is analytic (segment containing T), so H has no
+  // finite-difference artefact at a piecewise boundary.
   let G = 0;
   let dGdT = 0;
   for (const p of phasesOut) {
@@ -1061,9 +1054,7 @@ function equilibrate(db, phasesFor, opts) {
     const ph = phases[phases.findIndex((q) => q.name === p.name)];
     const yy = Float64Array.from(p.y);
     const Dn = ph.natoms(yy);
-    const gp = ph.at(T + 0.5).G(yy);
-    const gm = ph.at(T - 0.5).G(yy);
-    dGdT += p.moles * ((gp - gm) / Dn);
+    dGdT += p.moles * (ph.at(T).dGdT(yy) / Dn);
   }
   const H = G - T * dGdT;
 

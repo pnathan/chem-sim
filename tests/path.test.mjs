@@ -49,8 +49,8 @@ function transitions(p) {
   return out;
 }
 
-// The bracket is 1 K where the solver's enthalpy is consistent. Near the iron melting point the solver's liquid H is
-// inconsistent by about 1.5 kJ between 1810.6 and 1811.5 K (see path.dropped), and the bracket there can widen to 2 K.
+// The bracket is 1 K everywhere: the solver's enthalpy is analytic in T (dG/dT at fixed y), so H has no artefact at the
+// iron melting point.
 function hasTransitionNear(p, Texp, tol, width = 1) {
   return transitions(p).some((t) => Math.abs(t.mid - Texp) <= tol && t.hi - t.lo <= width + 1e-9);
 }
@@ -99,7 +99,7 @@ test('pure Fe: transitions at 1184.8, 1667.5 and 1811 K within 1.5 K', async () 
   assertMonotone(p);
   assert.ok(hasTransitionNear(p, 1184.8, 1.5), 'alpha to gamma');
   assert.ok(hasTransitionNear(p, 1667.5, 1.5), 'gamma to delta');
-  assert.ok(hasTransitionNear(p, 1811, 1.5, 2), 'melting');
+  assert.ok(hasTransitionNear(p, 1811, 1.5, 1), 'melting');
   assert.ok(Math.abs(p.solidus - 1811) <= 1.5, `solidus ${p.solidus}`);
 });
 

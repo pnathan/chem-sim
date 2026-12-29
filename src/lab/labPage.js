@@ -3,7 +3,7 @@
 // path whenever the composition changes. No view computes its own thermodynamics.
 // ?mock=1 runs the page on the stand-ins in mockLab.js (no worker, no charge module).
 import { ELEMENTS } from '../data/elements.js';
-import { LAB_ELEMENTS, GROUPS, ELEMENT_COLOUR, phaseColour, drawTimeChart, drawPhasesVsT, drawQuenchCurves, BOILING_C } from './labCharts.js';
+import { LAB_ELEMENTS, GROUPS, ELEMENT_COLOUR, phaseColour, richOfKey, drawTimeChart, drawPhasesVsT, drawQuenchCurves, BOILING_C } from './labCharts.js';
 import { COUPLING, EMISSIVITY, displayPhases } from './charge.js';
 import { createBenchScene } from './benchScene.js';
 import { createAtoms } from './atomsMix.js';
@@ -14,7 +14,7 @@ import { createMockPathProvider, createMockCharge, MOCK_RECIPES, MOCK_PAIRS } fr
 const MOCK = new URLSearchParams(location.search).get('mock') === '1';
 const T_ROOM = 298.15;          // K: pours arrive at room temperature; every path starts here
 const DEBOUNCE_MS = 150;
-const BATHS = [['water', 'Water'], ['brine', 'Brine'], ['oil', 'Oil'], ['oilFast', 'Fast oil'], ['airFan', 'Fan air'], ['airStill', 'Still air']];
+const BATHS = [['water', 'water'], ['brine', 'brine'], ['oil', 'slow oil'], ['oilFast', 'fast oil'], ['airFan', 'fan'], ['airStill', 'still air']];
 
 const HOW = {
   temp: ['Temperature', 'The enthalpy of the whole charge is read along the equilibrium path: at each point of the path, a CALPHAD equilibrium of this exact mixture gives its phases. Power adds enthalpy, heat loss removes it. Temperature is the value at which the path has the charge enthalpy.'],
@@ -107,11 +107,12 @@ function normaliseRecipes(list) {
   return out;
 }
 
+// Phases keep the identity the charge gave them (name|richest element); k is the copy number of the structure.
 function keyPhases(list) {
   const seen = {};
   return (list || []).map((p) => {
     const k = seen[p.name] = (seen[p.name] ?? -1) + 1;
-    return { ...p, key: k ? `${p.name}#${k}` : p.name, k };
+    return { ...p, key: p.key ?? (k ? `${p.name}#${k}` : p.name), k };
   });
 }
 
@@ -129,7 +130,7 @@ function init() {
     path: null, pathReq: 0, pathTimer: null, pathError: null, busy: false, notice: '', noticeUntil: 0,
     amount: 10, mode: 'power', holdTarget: 1000, holdI: 0, lastPowerW: 0,
     events: [], chargeLogSeen: 0, samples: [], lastSampleT: -1e9,
-    selectedKey: null, zone: 'surface', wasFrozen: false, lastTC: 25, lastAtomTC: 0, lastAtomKey: '',
+    selectedKey: null, pickedKey: null, everHeated: false, zone: 'surface', wasFrozen: false, lastTC: 25, lastAtomTC: 0, lastAtomKey: '',
     sigs: {}, lastUi: 0, lastCharts: 0, lastMicro: '', lastPtKey: '',
     bench: null, atoms: null, micro: null, ro: null,
   };
@@ -255,6 +256,7 @@ function init() {
     app.path = null; app.pathError = null; app.pathPartial = false; app.quenchWanted = false;
     app.samples = []; app.lastSampleT = -1e9;
     app.holdI = 0;
+    app.everHeated = false;
     app.bench.reset();
     app.wasFrozen = false;
     app.heated = false;
@@ -374,7 +376,7 @@ function init() {
       simDt -= h;
     }
     app.lastPowerW = p;
-    if (p > 0) app.heated = true;
+    if (p > 0) { app.heated = true; app.everHeated = true; }
   }
 
   // ---------- phase readout ----------
@@ -400,21 +402,23 @@ function init() {
     ul.textContent = '';
     const shown = list.filter((p) => p.frac >= 0.005);
     if (!shown.length) { ul.innerHTML = '<li class="note">Nothing melted or solid yet.</li>'; return; }
-    const more = shown.length - 6;
-    for (const p of shown.slice(0, 6)) {
+    const top = shown.slice(0, 6);
+    for (const p of top) {
       const li = document.createElement('li');
       li.className = 'phase' + (p.key === app.selectedKey ? ' sel' : '');
-      const colour = phaseColour(p.name, p.k);
+      const colour = phaseColour(p.name, p.k, richOfKey(p));
       li.innerHTML = `<div class="row"><span><span class="sw" style="background:${colour}"></span> <b>${escapeHtml(p.label || p.name)}</b></span><span>${pct(p.frac)}</span></div>`
         + `<div class="bar"><i style="width:${(p.frac * 100).toFixed(2)}%;background:${colour}"></i></div>`
         + `<div class="comp">${escapeHtml(p.comp || 'composition not given')} wt%</div>`;
-      li.addEventListener('click', () => { app.selectedKey = p.key; app.sigs.phases = ''; app.lastAtomKey = ''; });
+      li.addEventListener('click', () => { app.pickedKey = p.key; app.selectedKey = p.key; app.sigs.phases = ''; app.lastAtomKey = ''; });
       ul.appendChild(li);
     }
-    if (more > 0) {
+    // everything not listed above is one line, so the listed fractions always add up to 100 %
+    const restFrac = list.filter((p) => !top.includes(p)).reduce((a, p) => a + p.frac, 0);
+    if (restFrac > 0.0005) {
       const li = document.createElement('li');
       li.className = 'note';
-      li.textContent = `and ${more} more`;
+      li.textContent = `other phases ${pct(restFrac)}`;
       ul.appendChild(li);
     }
   }
@@ -482,6 +486,9 @@ function init() {
     else text = `${present().map(([el, g]) => `${g.toFixed(g < 10 ? 1 : 0)} g ${nameOf(el)}`).join(', ')}.`;
     if (!empty && !frozen) text += ` ${TC.toFixed(0)} C, ${stateWord}.`;
     if (frozen) text += ` Quenched: the charge is at the bath temperature (${TC.toFixed(0)} C) and holds the quenched structure.`;
+    if (!empty && !frozen && app.mode === 'power' && Number($('power').value) === 0 && !app.everHeated) {
+      text += ' The metal is cold. Turn up the power, or set a temperature and press Hold.';
+    }
     if (app.pathPartial) text += ' Sharpening...';
     else if (app.busy) text += ' Working out this mixture...';
     if (app.pathError) text += ` Phases unavailable: ${app.pathError}`;
@@ -504,8 +511,9 @@ function init() {
     notice.hidden = boiling.length === 0;
     notice.textContent = boiling.map((el) => `${nameOf(el).toLowerCase()} boils at ${BOILING_C[el]} C: in a real furnace it would leave as vapour; this model keeps it`).join(' ');
 
+    // the phase in view is the largest one, unless the user clicked a phase that still exists
     const mk = mainKey(list);
-    if (!app.selectedKey || !list.some((p) => p.key === app.selectedKey)) app.selectedKey = mk;
+    app.selectedKey = list.some((p) => p.key === app.pickedKey) ? app.pickedKey : mk;
     renderPhases(list);
     renderPairs();
     syncChargeLog();
@@ -623,7 +631,7 @@ function init() {
         if (app.samples.length > 4000) app.samples = app.samples.filter((_, i) => i % 2 === 0);
       }
       const liquids = (st.phases || []).filter((p) => /^LIQUID/i.test(p.name))
-        .map((p) => ({ key: p.name, label: p.display || p.label || 'liquid', density: densityOfPhase(p), frac: p.frac }));
+        .map((p) => ({ key: p.key ?? p.name, label: p.display || p.label || 'liquid', density: densityOfPhase(p), frac: p.frac, w: p.w, x: p.x }));
       app.bench.update({
         TC, liquidFrac: st.liquidFrac ?? 0, liquids, elements: elementsNow(), amount: totalGrams(),
         power_kW: app.lastPowerW / 1000, dt: dtReal, barParked: !!fz && !app.heated, frozen: fz,

@@ -8,7 +8,7 @@
 // Energy sign: step() takes electrical power powerW; COUPLING of it reaches the charge (as in src/model/eutecticBench.js),
 // and radiation to the walls leaves it.
 
-import { massOf, elementInfo, PathCurve, liquidOf, runQuench, LIQUID, isLiquidName } from './quenchCharge.js';
+import { massOf, elementInfo, PathCurve, liquidOf, runQuench, LIQUID, isLiquidName, richestOf, phaseKeys } from './quenchCharge.js';
 import { QUENCHANTS } from '../model/quench.js';
 
 // Area of each zone of a round bar (annuli r in [3R/4, R], [R/4, 3R/4], [0, R/4]), as fractions of the section.
@@ -18,6 +18,15 @@ const STEEL_RESTORE_MAX_K = 773;
 // Product name for the colour and the atoms view. Only iron-rich fcc is austenite (x.FE > 0.5, or Fe > 50 wt%);
 // other fcc or bcc keep their lattice name (FCC_A1, BCC_A2) so the atoms view draws the right lattice, and their own label.
 const PATH_PHASE_NAME = { CEMENTITE: 'FE3C', GRAPHITE: 'GRAPHITE', HCP_A3: 'HCP_A3' };
+// Same composition (mole amounts) for two paths: the later one refines the earlier, it does not move the temperature.
+function sameComposition(a, b) {
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const x = a[k] ?? 0, y = b[k] ?? 0;
+    if (Math.abs(x - y) > 1e-9 * Math.max(Math.abs(x), Math.abs(y))) return false;
+  }
+  return true;
+}
+
 function productName(q) {
   const label = String(q.label ?? q.name ?? '');
   const l = label.toLowerCase();
@@ -116,13 +125,16 @@ export function createCharge({ elementEnthalpy } = {}) {
   function quietNow() { return !!frozen; }
 
   // Phase changes and liquid milestones, judged at the current temperature.
-  function observe() {
+  // silent: the path was refined for the same composition (no temperature change): record the baseline, log nothing.
+  function observe(silent = false) {
     const TK = T();
     const TC = C_OF(TK);
     const ph = curve ? curve.phasesAt(TK) : [];
     const lf = liquidOf(ph);
     const present = new Map();
-    for (const p of ph) if (p.frac > 1e-6 && !isLiquidName(p.name)) present.set(p.name, p.label ?? p.name);
+    const keys = phaseKeys(ph), named = displayPhases(ph);
+    ph.forEach((p, i) => { if (p.frac > 1e-6 && !isLiquidName(p.name)) present.set(keys[i], named[i].display); });
+    if (silent) { seen = present; prevLf = lf; return; }
     const quiet = quietNow() || !!pendingPours.length;
     if (seen && !quiet) {
       for (const [name, label] of present) if (!seen.has(name)) say(`${label} appears at ${TC} C`);
@@ -139,6 +151,7 @@ export function createCharge({ elementEnthalpy } = {}) {
   function setPath(p) {
     if (!p || !matches(p)) throw new Error('path composition does not match the charge');
     path = p;
+    const refinement = !!curve && sameComposition(curve.n, p.n);
     curve = new PathCurve(p);
     // The path's enthalpy at 298.15 K is the mixing term of the composition (the element references are zero there).
     // Pours add element enthalpies; the mixing term changes with the composition, so H moves by its change.
@@ -152,7 +165,7 @@ export function createCharge({ elementEnthalpy } = {}) {
     }
     pending = false;
     Tlast = curve.tAtH(H / curve.massKg);
-    observe();
+    observe(refinement);
     if (pendingPours.length) {
       const TC = C_OF(curve.tAtH(H / curve.massKg));
       const now = displayPhases(curve.phasesAt(curve.tAtH(H / curve.massKg))).filter((q) => q.frac >= 0.005 && !isLiquidName(q.name))
@@ -249,7 +262,7 @@ export function createCharge({ elementEnthalpy } = {}) {
     for (const [zone, list] of Object.entries(zones)) {
       const a = ZONE_AREA[zone] ?? 0;
       for (const q of list) {
-        const key = `${q.name}|${q.label}`;
+        const key = `${q.name}|${q.label}|${richestOf(q)}`;
         const cur = areaPhases.get(key) ?? { name: q.name, label: q.label, frac: 0, x: q.x, w: q.w };
         cur.frac += a * q.frac;
         areaPhases.set(key, cur);
@@ -307,19 +320,26 @@ export function createCharge({ elementEnthalpy } = {}) {
   };
 }
 
-// Phase names as the page shows them. A phase that occurs twice (two copies of one structure, e.g. two bcc phases) is named
-// by its richest element: "copper-rich fcc", "iron-rich bcc". A single phase keeps its label.
+// Phase names as the page shows them. A phase is identified by its name and richest element (phaseKeys). Iron-based
+// fcc and bcc are "austenite (fcc iron)" and "ferrite (bcc iron)" when alone, "iron-rich fcc (austenite)" when a second
+// phase of the same structure is present; any other repeated structure is named by its richest element ("copper-rich fcc").
+// A single phase of another kind keeps its label.
 const PHASE_BASE = { FCC_A1: 'fcc', BCC_A2: 'bcc', HCP_A3: 'hcp', LIQUID: 'liquid' };
 export function displayPhases(list) {
   const counts = {};
   for (const p of list) counts[p.name] = (counts[p.name] ?? 0) + 1;
-  return list.map((p) => {
-    if (counts[p.name] < 2) return { ...p, display: p.label || p.name };
-    const w = p.w ?? {};
-    const top = Object.entries(w).sort((a, b) => b[1] - a[1])[0];
-    const rich = top ? elementInfo(top[0]).name.toLowerCase() : 'mixed';
+  const keys = phaseKeys(list);
+  return list.map((p, i) => {
+    const rich = richestOf(p);
+    const ironRich = rich === 'FE' && (p.name === 'FCC_A1' || p.name === 'BCC_A2');
+    if (counts[p.name] < 2) {
+      if (ironRich) return { ...p, key: keys[i], display: p.name === 'FCC_A1' ? 'austenite (fcc iron)' : 'ferrite (bcc iron)' };
+      return { ...p, key: keys[i], display: p.label || p.name };
+    }
+    if (ironRich) return { ...p, key: keys[i], display: p.name === 'FCC_A1' ? 'iron-rich fcc (austenite)' : 'iron-rich bcc (ferrite)' };
+    const richName = rich ? elementInfo(rich).name.toLowerCase() : 'mixed';
     const base = PHASE_BASE[p.name] ?? String(p.label || p.name).replace(/ solid solution$/, '');
-    return { ...p, display: `${rich}-rich ${base}` };
+    return { ...p, key: keys[i], display: `${richName}-rich ${base}` };
   });
 }
 

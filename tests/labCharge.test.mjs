@@ -287,7 +287,7 @@ test('display names: a phase that occurs twice is named by its richest element',
   ];
   const out = displayPhases(list);
   assert.equal(out[0].display, 'copper-rich fcc');
-  assert.equal(out[1].display, 'iron-rich fcc');
+  assert.equal(out[1].display, 'iron-rich fcc (austenite)');
   assert.equal(out[2].display, 'liquid');
 });
 
@@ -299,4 +299,60 @@ test('cold charge: a path with a mixing term at 298.15 K leaves a cold charge at
   p.H = p.H.map((h) => h + 1500);     // mixing term: the path's enthalpy at room temperature is not the sum of the references
   c.setPath(p);
   assert.ok(Math.abs(c.T() - 298.15) < 0.01, `cold charge at ${c.T()} K`);
+});
+
+// ---- phase fractions interpolated (pathAt), and refinements that must not log ----------------------------------
+// A two-phase window: solid and liquid both present (fractions 0.2 to 0.8) between 1000 K and 1020 K, so pathAt interpolates them linearly.
+const SN_MASS = ELEMENTS.Sn.mass_u;
+function windowPath(Ts) {
+  const lfOf = (TK) => 0.2 + 0.6 * Math.min(1, Math.max(0, (TK - 1000) / 20));   // liquid fraction, linear in T, both phases present at both ends
+  const T = [298.15, ...Ts], H = [0, ...Ts.map((TK) => (TK <= 1000 ? (100 * (TK - 298.15)) / (1000 - 298.15) : 100 + (TK - 1000)))];
+  const phases = [[{ name: 'SOLID', label: 'solid alloy', frac: 1, x: { SN: 1 }, w: { SN: 100 } }],
+    ...Ts.map((TK) => [
+      { name: 'SOLID', label: 'solid alloy', frac: 1 - lfOf(TK), x: { SN: 1 }, w: { SN: 100 } },
+      { name: 'LIQUID', label: 'liquid', frac: lfOf(TK), x: { SN: 1 }, w: { SN: 100 } }])];
+  return { T, H, phases, n: { SN: 10 / SN_MASS } };
+}
+// the charge: 10 g Sn with enthalpy 110 J (T = 1010 K on the window path)
+function windowCharge() {
+  const c = createCharge({ elementEnthalpy: () => 11 });
+  c.pour('SN', 10, { TK: 298.15 });
+  return c;
+}
+
+test('phase fractions are interpolated within a two-phase window (pathAt), so the liquid fraction moves smoothly', () => {
+  const c = windowCharge();
+  c.setPath(windowPath([1000, 1020]));
+  const st = c.state();
+  assert.ok(Math.abs(st.T - 1010) < 1e-6, `T ${st.T}`);
+  assert.ok(Math.abs(st.liquidFrac - 0.5) < 1e-9, `liquid ${st.liquidFrac}`);
+  const liq = st.phases.find((q) => q.name === 'LIQUID');
+  assert.ok(liq && Math.abs(liq.frac - 0.5) < 1e-9, 'liquid fraction interpolated, not stepped');
+});
+
+test('a refinement of the same composition (partial path replaced by the final one) logs no duplicate events', () => {
+  const c = windowCharge();
+  c.setPath(windowPath([1000, 1020]));                 // the partial path: first liquid is logged here, once
+  const afterPartial = c.log.map((e) => e.text);
+  c.setPath(windowPath([1000, 1005, 1010, 1015, 1020]));   // the final path for the same composition
+  const afterFinal = c.log.map((e) => e.text);
+  assert.equal(afterFinal.length, afterPartial.length, `new lines after refinement: ${afterFinal.slice(afterPartial.length)}`);
+  assert.ok(Math.abs(c.state().liquidFrac - 0.5) < 1e-9, 'the refined path keeps the same state');
+  // once the pour has settled (no summary pending), a further refinement of the same composition still logs nothing
+  const settled = c.log.length;
+  c.step(0.01, { powerW: 0 });
+  c.setPath(windowPath([1000, 1002, 1010, 1018, 1020]));
+  assert.equal(c.log.length, settled, `refinement after settling logged: ${c.log.slice(settled).map((e) => e.text).join(' | ')}`);
+  assert.ok(c.log.filter((e) => /^first liquid at/.test(e.text)).length <= 1);
+});
+
+test('events come from temperature movement: cooling through the window logs fully solid once, nothing else', () => {
+  const c = windowCharge();
+  c.setPath(windowPath([1000, 1020]));
+  c.setPath(windowPath([1000, 1005, 1010, 1015, 1020]));
+  const before = c.log.length;
+  c.step(3, { powerW: -2000 });                         // cool: H falls through the window
+  const added = c.log.slice(before).map((e) => e.text);
+  assert.equal(added.filter((s) => /^fully solid at \d+ C$/.test(s)).length, 1, added.join(' | '));
+  assert.equal(added.filter((s) => /first liquid|fully liquid/.test(s)).length, 0, 'no liquid milestones on cooling');
 });
