@@ -43,9 +43,32 @@ function yieldNow() {
 const isLiquidName = (name) => name.startsWith('LIQUID');
 const liquidFrac = (r) => r.phases.reduce((s, p) => s + (isLiquidName(p.name) ? p.frac : 0), 0);
 const solidFrac = (r) => r.phases.reduce((s, p) => s + (isLiquidName(p.name) ? 0 : p.frac), 0);
-const phaseSig = (r) => r.phases.filter((p) => p.frac > SIG_MIN).map((p) => p.name).sort().join('|');
-const sigOfList = (list) => list.filter((p) => p.frac > SIG_MIN).map((p) => p.name).sort().join('|');
+const phaseSig = (r) => sigOfList(r.phases);
+const sigOfList = (list) => {
+  const keys = phaseKeys(list);
+  return list.map((p, i) => (p.frac > SIG_MIN ? keys[i] : null)).filter(Boolean).sort().join('|');
+};
 const isFull = (e) => solidFrac(e.r) < FULL;
+
+// Identity of a phase: its name and its richest element (by wt, or by x when there is no wt). Two phases with the same
+// structure (two FCC_A1 copies, a copper-rich fcc and an iron-rich fcc) are different phases: the name alone is not an
+// identity. Shared with src/lab/quenchCharge.js (PathCurve) and src/lab/phaseStyle.js.
+export function richestOf(p) {
+  const comp = p?.w && Object.keys(p.w).length ? p.w : (p?.x ?? {});
+  let top = '', best = -Infinity;
+  for (const [el, v] of Object.entries(comp)) if (v > best) { best = v; top = el; }
+  return top;
+}
+// One key per entry of a list: name|richest element, with #2, #3 for a repeat of the same identity within one list.
+export function phaseKeys(list) {
+  const seen = new Map();
+  return (list ?? []).map((p) => {
+    const base = `${p.name}|${richestOf(p)}`;
+    const k = seen.get(base) ?? 0;
+    seen.set(base, k + 1);
+    return k ? `${base}#${k + 1}` : base;
+  });
+}
 
 function copyPhases(list) {
   return list.map((p) => ({ name: p.name, label: p.label, frac: p.frac, x: { ...p.x }, w: { ...p.w } }));
@@ -113,13 +136,16 @@ export function pathAt(path, TK) {
   const Hk = H[i] + t * (H[i + 1] - H[i]);
   const a = P[i], b = P[i + 1];
   if (sigOfList(a) === sigOfList(b)) {
-    const byA = new Map(a.map((q) => [q.name, q])), byB = new Map(b.map((q) => [q.name, q]));
+    // phases are matched by identity (name and richest element), so two phases of one name stay two phases
+    const ka = phaseKeys(a), kb = phaseKeys(b);
+    const byA = new Map(a.map((q, j) => [ka[j], q])), byB = new Map(b.map((q, j) => [kb[j], q]));
     const out = [];
-    for (const name of new Set([...byA.keys(), ...byB.keys()])) {
-      const qa = byA.get(name), qb = byB.get(name);
+    for (const key of new Set([...byA.keys(), ...byB.keys()])) {
+      const qa = byA.get(key), qb = byB.get(key);
       const frac = (qa?.frac ?? 0) + t * ((qb?.frac ?? 0) - (qa?.frac ?? 0));
       if (frac <= 1e-12) continue;
-      out.push({ name, label: (qa ?? qb).label, frac, x: lerpObj(qa?.x, qb?.x, t), w: lerpObj(qa?.w, qb?.w, t) });
+      const ref = qa ?? qb;
+      out.push({ name: ref.name, label: ref.label, frac, x: lerpObj(qa?.x, qb?.x, t), w: lerpObj(qa?.w, qb?.w, t) });
     }
     return { T: TK, H: Hk, phases: out };
   }

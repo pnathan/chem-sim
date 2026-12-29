@@ -3,8 +3,10 @@
 // path whenever the composition changes. No view computes its own thermodynamics.
 // ?mock=1 runs the page on the stand-ins in mockLab.js (no worker, no charge module).
 import { ELEMENTS } from '../data/elements.js';
-import { LAB_ELEMENTS, GROUPS, ELEMENT_COLOUR, phaseColour, richOfKey, drawTimeChart, drawPhasesVsT, drawQuenchCurves, BOILING_C } from './labCharts.js';
-import { COUPLING, EMISSIVITY, displayPhases } from './charge.js';
+import { LAB_ELEMENTS, GROUPS, ELEMENT_COLOUR, drawTimeChart, drawPhasesVsT, drawQuenchCurves, BOILING_C } from './labCharts.js';
+import { styleOf, stylesOfList, contextOf } from './phaseStyle.js';
+import { hrcFromHv } from './hardness.js';
+import { COUPLING, EMISSIVITY, TEMPER_SPEED_NOTE } from './charge.js';
 import { createBenchScene } from './benchScene.js';
 import { createAtoms } from './atomsMix.js';
 import { createMicroscope } from './microPhases.js';
@@ -19,13 +21,15 @@ const BATHS = [['water', 'water'], ['brine', 'brine'], ['oil', 'slow oil'], ['oi
 const HOW = {
   temp: ['Temperature', 'The enthalpy of the whole charge is read along the equilibrium path: at each point of the path, a CALPHAD equilibrium of this exact mixture gives its phases. Power adds enthalpy, heat loss removes it. Temperature is the value at which the path has the charge enthalpy.'],
   state: ['Solid or liquid', 'Taken from the liquid fraction of the equilibrium at the current temperature (lever rule on the path). Two liquids mean the mixture has split into two melts.'],
-  phases: ['Phases', 'Each phase, its fraction and its composition come from a CALPHAD equilibrium (Gibbs energy minimised for this charge at this temperature). Compositions are in wt% from the same calculation. After a quench the list shows the quenched products instead, each with the composition of the parent phase. Click a phase to show its atoms.'],
+  phases: ['Phases', 'Each phase, its fraction and its composition come from a CALPHAD equilibrium (Gibbs energy minimised for this charge at this temperature). Compositions are in wt% from the same calculation. A phase has the same name and colour in the list, the charts and the microscope: the structure with its richest element (copper-rich fcc, austenite (fcc iron)), or the product name after a quench. After a quench the list shows the quenched products instead, each with the composition of the parent phase. Click a phase to show its atoms.'],
   pairs: ['Element pairs', 'A pair marked assessed has a CALPHAD assessment in the thermo database, with its source named there. A pair marked estimated has no assessment: its behaviour is a rough estimate (Miedema model) or unknown. Treat estimated pairs as guesses. A pair with no entry at all is also treated as unknown.'],
-  micro: ['Microscope', 'The grains come from a Potts grain-growth model, computed once. Second phases take the grain boundaries first, then lamellae or particles, with the area each covers equal to its fraction. Liquid is a smooth region. After a quench, part of the matrix is martensite laths in proportion to the martensite fraction. A picture of the phase fractions, not a measured microstructure.'],
+  micro: ['Microscope', 'An etched-section picture drawn from the phase list: grains of the matrix, second phases on the grain boundaries, in lamellar colonies, as particles or as graphite flakes, each covering an area equal to its fraction. Martensite is drawn as packets of laths between prior austenite grains, with retained austenite between the laths; bainite as darker sheaves; tempered martensite with carbide dots that grow as the temper goes on. Liquid is a smooth region with no grains. The magnification and the scale bar are a label: grain size is not computed.'],
   atoms: ['Atoms', 'The crystal of the phase in view: fcc, bcc or hcp, or a disordered liquid. Each site is filled at random with the phase own composition. Carbon sits on octahedral sites as dark atoms. The shaking grows with temperature. This is a picture of structure and composition, not a relaxed or simulated cell.'],
+  hardness: ['Hardness', 'Vickers hardness of the structure, from src/lab/hardness.js: Maynier-type equations for as-quenched martensite, bainite and ferrite-pearlite (cooling rate at 700 C from the charge history), and a tempering law for tempered martensite (Hollomon-Jaffe, anchored to handbook values for two steels, 1 h holds). Rockwell C is converted with the usual approximate table. It is an estimate for plain carbon and low-alloy steels, outside their range it is marked as an estimate, and it is not a measurement.'],
+  temper: ['Tempering', 'Tempering of the quenched structure is modelled in the charge: carbon leaves the martensite, retained austenite decomposes and cementite forms, each by a Hollomon-Jaffe kinetic law, as the charge temperature history goes on. Holding at a temperature for an hour takes about an hour of simulated time (the speed slider sets how fast that runs). The stage names what is happening now.'],
   ttime: ['Temperature against time', 'Temperature from the enthalpy balance of this charge. The liquid fraction is the equilibrium liquid fraction at each temperature. The strip under the curve is the main phase at that time.'],
   phasesT: ['Phases against temperature', 'The phase fractions of this charge at each temperature, from the same equilibrium path that drives the bench. The white line is the current temperature.'],
-  quench: ['Quench result', 'Radial heat conduction in a cast bar of the chosen diameter, with the surface heat transfer of the bath (bath curves are typical values, not a measurement). Liquid freezes along the path (segregation ignored). Iron-rich austenite uses Kirkaldy-Venugopalan kinetics and martensite, and its validity limits (C up to 1.0 wt%, alloy total up to 5 wt%) are reported. Any other solid keeps the phases it has at the start: retained, an assumption, not a kinetic result. RULE: after a quench the charge is at the bath temperature and holds the quenched products (area-weighted over surface, mid-radius and centre). That structure is kept while T stays below 0.5 x solidus (or 773 K for steel, if lower). Above that the quenched structure is dropped and the equilibrium path takes over. Adding metal also drops it. Tempering kinetics are not modelled.'],
+  quench: ['Quench result', 'Radial heat conduction in a cast bar of the chosen diameter, with the surface heat transfer of the bath (bath curves are typical values, not a measurement). Liquid freezes along the path (segregation ignored). Iron-rich austenite uses Kirkaldy-Venugopalan kinetics and martensite, and its validity limits (C up to 1.0 wt%, alloy total up to 5 wt%) are reported. Any other solid keeps the phases it has at the start: retained, an assumption, not a kinetic result. After a quench the charge is at the bath temperature and holds the quenched products (area-weighted over surface, mid-radius and centre). The structure is kept until the charge heats above the temperature where austenite forms again (the log names it). Reheating then follows the equilibrium path. Adding metal also drops the structure. Tempering of the kept structure is modelled (see Tempering in the readout).'],
 };
 
 const $ = (id) => document.getElementById(id);
@@ -108,14 +112,6 @@ function normaliseRecipes(list) {
 }
 
 // Phases keep the identity the charge gave them (name|richest element); k is the copy number of the structure.
-function keyPhases(list) {
-  const seen = {};
-  return (list || []).map((p) => {
-    const k = seen[p.name] = (seen[p.name] ?? -1) + 1;
-    return { ...p, key: p.key ?? (k ? `${p.name}#${k}` : p.name), k };
-  });
-}
-
 function normalisePct(obj) {
   const out = {};
   let sum = 0;
@@ -131,7 +127,7 @@ function init() {
     amount: 10, mode: 'power', holdTarget: 1000, holdI: 0, lastPowerW: 0,
     events: [], chargeLogSeen: 0, samples: [], lastSampleT: -1e9,
     selectedKey: null, pickedKey: null, everHeated: false, zone: 'surface', wasFrozen: false, lastTC: 25, lastAtomTC: 0, lastAtomKey: '',
-    sigs: {}, lastUi: 0, lastCharts: 0, lastMicro: '', lastPtKey: '',
+    sigs: {}, lastUi: 0, lastCharts: 0, lastMicro: '', lastPtKey: '', context: { multiLiquid: false },
     bench: null, atoms: null, micro: null, ro: null,
   };
 
@@ -292,7 +288,8 @@ function init() {
         return;
       }
       app.path = path; app.pathError = null; app.pathPartial = partial;
-      app.pathView = { ...path, phases: (path.phases || []).map((list) => displayPhases(list)) };
+      app.context = contextOf(path.phases || []);
+      app.pathView = path;
       app.sigs.phases = '';
       if (app.quenchWanted && quenchReady()) { app.quenchWanted = false; doQuench(); }
     };
@@ -380,6 +377,12 @@ function init() {
   }
 
   // ---------- phase readout ----------
+  // The phase list: one entry per phase, named and coloured by src/lab/phaseStyle.js (the same as the charts and the microscope).
+  function listNow(phases, TC) {
+    const styles = stylesOfList(phases, { ...app.context, TC });
+    const lines = phaseLines(phases);
+    return styles.map((s, i) => ({ ...lines[i], key: s.id, name: s.phase.name, label: s.name, short: s.short, colour: s.colour, k: 0 }));
+  }
   function phaseLines(list) {
     return list.map((p) => {
       const wt = normalisePct(p.w ?? {});
@@ -406,7 +409,7 @@ function init() {
     for (const p of top) {
       const li = document.createElement('li');
       li.className = 'phase' + (p.key === app.selectedKey ? ' sel' : '');
-      const colour = phaseColour(p.name, p.k, richOfKey(p));
+      const colour = p.colour;
       li.innerHTML = `<div class="row"><span><span class="sw" style="background:${colour}"></span> <b>${escapeHtml(p.label || p.name)}</b></span><span>${pct(p.frac)}</span></div>`
         + `<div class="bar"><i style="width:${(p.frac * 100).toFixed(2)}%;background:${colour}"></i></div>`
         + `<div class="comp">${escapeHtml(p.comp || 'composition not given')} wt%</div>`;
@@ -467,7 +470,7 @@ function init() {
     const TC = st.T - 273.15;
     const frozen = st.frozen;
     const liquidFrac = st.liquidFrac ?? 0;
-    const list = keyPhases(phaseLines(st.phases || []));
+    const list = listNow(st.phases || [], TC);
     const empty = totalGrams() <= 0;
     const stateWord = liquidFrac < 0.005 ? 'solid' : liquidFrac > 0.995 ? 'liquid' : 'part melted';
 
@@ -478,6 +481,20 @@ function init() {
     $('pwrOut').textContent = `${(app.lastPowerW / 1000).toFixed(1)} kW${app.mode === 'hold' ? ` (holding ${app.holdTarget} C)` : ''}`;
     $('massOut').textContent = `${totalGrams().toFixed(0)} g`;
     $('powerOut').textContent = `${Number($('power').value).toFixed(1)} kW`;
+
+    // hardness and tempering, when the charge gives them (fields may be absent)
+    const hv = st.hardness;
+    $('hardRow').hidden = empty || !hv || hv.HV == null;
+    if (!$('hardRow').hidden) {
+      const hrc = hv.HRC ?? hrcFromHv(hv.HV);
+      $('hardOut').textContent = `${hv.valid === false ? 'estimate: ' : ''}about ${Math.round(hv.HV)} HV${hrc != null ? ` (${Math.round(hrc)} HRC)` : ''}`;
+    }
+    const tp = st.temper;
+    // the furnace clock: a quenched steel is tempered on the charge history, so say how fast that runs
+    $('speedNote').hidden = empty || !(frozen && tp);
+    $('speedNote').textContent = TEMPER_SPEED_NOTE;
+    $('temperRow').hidden = empty || !tp || !tp.stage;
+    if (!$('temperRow').hidden) $('temperOut').textContent = String(tp.stage);
 
     // status line: one plain sentence about what is in the crucible
     let text;
@@ -521,25 +538,28 @@ function init() {
     renderContents();
     renderCompBar();
 
-    // atoms: the selected phase
+    // atoms: the selected phase (the atoms caption names it as the list does)
     const sel = list.find((p) => p.key === app.selectedKey) ?? null;
     const atomKey = sel ? `${sel.key}|${sel.comp}|${sel.frac.toFixed(2)}` : '';
     if (atomKey !== app.lastAtomKey || (sel && Math.abs(TC - app.lastAtomTC) > 150)) {
       app.lastAtomKey = atomKey;
       app.lastAtomTC = TC;
       const info = app.atoms.setPhase(sel ? { name: sel.name, label: sel.label, x: sel.x, frac: sel.frac } : null, st.T);
-      $('atomNote').textContent = sel ? info.note : 'Nothing in view yet.';
+      $('atomNote').textContent = !sel ? 'Nothing in view yet.'
+        : /^No atomic picture/.test(info.note) ? info.note
+        : `${sel.label}: ${info.note.replace(/^Martensite: /, '')}`;
       $('atomLegend').innerHTML = info.legend.slice(0, 8).map((e) => `<span><i class="sw" style="background:${e.colour}"></i>${titleCase(e.el)} ${(e.frac * 100).toFixed(1)}%</span>`).join('');
     }
 
     // microscope
     const zoneList = frozen?.zones?.[app.zone];
-    const micPhases = frozen && zoneList ? zoneList : list;
-    const micKey = JSON.stringify([micPhases.map((p) => [p.name, Math.round(p.frac * 50)]), !!frozen, frozen ? app.zone : '']);
+    const micPhases = frozen && zoneList ? zoneList : (st.phases || []);
+    const temperNow = st.temper && st.temper.fraction > 0 ? st.temper : null;
+    const micKey = JSON.stringify([micPhases.map((p) => [p.name, Math.round(p.frac * 50)]), !!frozen, frozen ? app.zone : '', temperNow ? Math.round(temperNow.fraction * 100) : -1, app.context.multiLiquid]);
     if (micKey !== app.lastMicro) {
       app.lastMicro = micKey;
-      const { legend, caption } = app.micro.draw({ phases: micPhases, quenched: !!frozen });
-      $('microLegend').innerHTML = legend.map((e) => `<span><i class="sw" style="background:${e.colour}"></i>${escapeHtml(e.label)} ${pct(e.frac, 0)}</span>`).join('');
+      const { legend, caption } = app.micro.draw({ phases: micPhases, quenched: !!frozen, temper: temperNow, context: app.context });
+      $('microLegend').innerHTML = legend.filter((e) => e.frac >= 0.005).map((e) => `<span><i class="sw" style="background:${e.colour}"></i>${escapeHtml(e.name)} ${pct(e.frac, 0)}</span>`).join('');
       $('microCaption').textContent = caption + (frozen ? ` (${app.zone === 'center' ? 'centre' : app.zone})` : '');
     }
     $('zoneRow').hidden = !frozen;
@@ -558,11 +578,11 @@ function init() {
     const liqC = app.path?.liquidus != null ? app.path.liquidus - 273.15 : null;
     const solC = app.path?.solidus != null ? app.path.solidus - 273.15 : null;
     drawTimeChart($('tt'), { samples: app.samples, liquidusC: liqC, solidusC: solC });
-    const legend = drawPhasesVsT($('pt'), app.pathView ?? null, TC);
-    const ptKey = legend.map((l) => l.key).join('|');
+    const legend = drawPhasesVsT($('pt'), app.pathView ?? null, TC, app.context);
+    const ptKey = legend.map((l) => `${l.id}|${l.name}`).join('|');
     if (ptKey !== app.lastPtKey) {
       app.lastPtKey = ptKey;
-      $('ptLegend').innerHTML = legend.map((l) => `<span><i class="sw" style="background:${l.colour}"></i>${escapeHtml(l.label)}</span>`).join('');
+      $('ptLegend').innerHTML = legend.map((l) => `<span><i class="sw" style="background:${l.colour}"></i>${escapeHtml(l.name)}</span>`).join('');
     }
   }
 
@@ -576,7 +596,7 @@ function init() {
     drawQuenchCurves($('qChart'), { ...frozen, surface: toC(frozen.surface), mid: toC(frozen.mid), center: toC(frozen.center) });
     const lines = (frozen.positions ?? []).map((p) => {
       const prod = (p.products ?? []).filter((q) => (q.frac ?? 0) >= 0.005);
-      const shown = prod.slice(0, 6).map((q) => `${q.label ?? q.name} ${pct(q.frac ?? 0, 1)}`);
+      const shown = prod.slice(0, 6).map((q) => `${styleOf(q, app.context).name} ${pct(q.frac ?? 0, 1)}`);
       if (prod.length > 6) shown.push(`and ${prod.length - 6} more`);
       return `${p.name} (${Number(p.r).toFixed(1)} mm from the axis): ${shown.join(', ') || 'none'}`;
     });
@@ -624,9 +644,8 @@ function init() {
       const t = st.t ?? 0;
       if (!fz && totalGrams() > 0 && t - app.lastSampleT >= 0.5) {
         app.lastSampleT = t;
-        const list = keyPhases(phaseLines(st.phases || []));
-        const mk = mainKey(list);
-        const main = list.find((p) => p.key === mk)?.name ?? '';
+        const list = listNow(st.phases || [], TC);
+        const main = mainKey(list) ?? '';
         app.samples.push({ t, TC, liq: st.liquidFrac ?? 0, main });
         if (app.samples.length > 4000) app.samples = app.samples.filter((_, i) => i % 2 === 0);
       }

@@ -237,6 +237,8 @@ test('quench: charge goes to the bath temperature and state().phases are the que
   assert.ok(c.log.some((e) => /quenched in/.test(e.text)), 'quench is logged');
 });
 
+// The 773 K rule for steel is gone: an iron-base charge keeps its quenched structure until austenite forms again
+// (tests/labTemper.test.mjs). This stub is not iron-base, so it still uses 0.5 x solidus and the "reheated above" line.
 test('quench: reheating above the threshold drops the structure and logs it', () => {
   const c = newCharge();
   const g = { FE: 200, C: 1 };
@@ -287,7 +289,7 @@ test('display names: a phase that occurs twice is named by its richest element',
   ];
   const out = displayPhases(list);
   assert.equal(out[0].display, 'copper-rich fcc');
-  assert.equal(out[1].display, 'iron-rich fcc (austenite)');
+  assert.equal(out[1].display, 'austenite (fcc iron)');
   assert.equal(out[2].display, 'liquid');
 });
 

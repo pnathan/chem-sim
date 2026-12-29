@@ -1,6 +1,7 @@
 // Shared palette and element table for the metal lab, plus its plain 2D charts.
 // Charts take plain units: temperatures in C, time in s, fractions 0..1. No thermodynamics here.
 import { ELEMENTS } from '../data/elements.js';
+import { colourOfId, stylesOfList } from './phaseStyle.js';
 
 export const GROUPS = [
   { id: 'base', title: 'Base metals', syms: ['FE', 'CU', 'AL', 'NI', 'ZN', 'SN', 'PB', 'MG', 'TI', 'CO'] },
@@ -39,53 +40,8 @@ export function hexToRgb(hex) {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-// Colour of a phase by its solver name. Two liquids share the name LIQUID; k separates them.
 // Boiling points at 1 atm, C (recalled values). The model keeps all metal in the crucible; the page says when a metal boils.
 export const BOILING_C = { ZN: 907, MG: 1090, PB: 1749, BI: 1564, SB: 1587, MN: 2061, AG: 2162, CU: 2562, SN: 2602, AL: 2470 };
-
-// A second copy of a phase gets a distinguishable shade of the same colour (lighter for odd copies, darker for even).
-function shadeHex(hex, k) {
-  if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
-  const [r, g, b] = hexToRgb(hex);
-  const t = k % 2 ? 255 : 0, f = k % 2 ? 0.4 : 0.35;
-  const m = (c) => Math.round(c + (t - c) * f);
-  return `#${[m(r), m(g), m(b)].map((c) => c.toString(16).padStart(2, '0')).join('')}`;
-}
-
-// Colour of a phase by its name, its copy number k and its richest element (the second part of its key). Muted
-// metallographic tones: light greys and tans for the matrix phases, one accent per second phase.
-// The richest element of a phase, from its key (name|richest element[#copy]).
-export function richOfKey(p) { return String(p?.key ?? '').split('|')[1]?.replace(/#.*$/, '') ?? ''; }
-
-export function phaseColour(name = '', k = 0, rich = '') {
-  const base = phaseColourBase(name, k, rich);
-  return k && !String(name).toUpperCase().startsWith('LIQUID') ? shadeHex(base, k) : base;
-}
-
-// Element tint for a phase rich in an element with no phase colour of its own: the element colour, greyed.
-function tint(el) {
-  const hex = ELEMENT_TINT[el] ?? '#9aa0aa';
-  return hex;
-}
-const ELEMENT_TINT = { CU: '#c98a4e', PB: '#8c93a2', SN: '#c3c8d0', ZN: '#a9b68c', AL: '#b9c9d8', NI: '#b3b59c', AG: '#d0d4da', SI: '#a9a79a', MG: '#b8c4a8', SB: '#8f8a9e', BI: '#a68fa3' };
-
-function phaseColourBase(name = '', k = 0, rich = '') {
-  const n = String(name).toUpperCase();
-  if (n.startsWith('LIQUID')) return ['#d98a5a', '#e9b58e', '#b76a48'][k % 3];
-  if (/RETAINED/.test(n)) return '#d8cfbb';
-  if (/MARTENS|MART/.test(n)) return '#7a7468';
-  if (/PEARL/.test(n)) return '#8f7a5a';
-  if (/BAINIT/.test(n)) return '#86786a';
-  if (/FERRIT/.test(n)) return '#e2d6b5';
-  if (/GRAPH/.test(n)) return '#2e3238';
-  if (/M7C3|M3C|M23|M6C|CARBIDE/.test(n)) return '#9b8fb0';
-  if (/CEMENT|FE3C/.test(n)) return '#e4c46a';
-  if (n.startsWith('FCC') || n.startsWith('BCC') || n.startsWith('HCP')) {
-    if (!rich || rich === 'FE') return n.startsWith('FCC') ? '#cdd5de' : n.startsWith('BCC') ? '#e2d6b5' : '#b7a6cf';
-    return tint(rich);
-  }
-  return tint(rich);
-}
 
 const BG = '#0b0f16', GRID = '#1f2633', TXT = '#8a94a6';
 
@@ -153,7 +109,7 @@ export function drawTimeChart(canvas, { samples = [], liquidusC = null, solidusC
   for (let i = 1; i <= samples.length; i++) {
     if (i < samples.length && samples[i].main === samples[run].main) continue;
     const x0 = px(samples[run].t), x1 = px(samples[Math.min(i, samples.length - 1)].t);
-    ctx.fillStyle = phaseColour(samples[run].main);
+    ctx.fillStyle = colourOfId(samples[run].main || 'none');
     ctx.fillRect(x0, h - pb - strip, Math.max(1, x1 - x0 + 0.5), strip);
     run = i;
   }
@@ -167,30 +123,36 @@ export function drawTimeChart(canvas, { samples = [], liquidusC = null, solidusC
   ctx.stroke(); ctx.lineWidth = 1;
 }
 
+// Phases against temperature, as bands: one band per phase id (src/lab/phaseStyle.js), fixed order by id, so a phase is
+// one continuous band with one colour and name across temperature. Pure: no canvas.
+// Returns { Tc: [C], bands: [{ id, name, short, colour, frac: [per point] }] }.
+export function bandsVsT(path, context = {}) {
+  const n = path.T.length;
+  const Tc = path.T.map((T) => T - 273.15);
+  const byId = new Map();
+  path.phases.forEach((list, i) => {
+    for (const s of stylesOfList(list, { ...context, TC: Tc[i] })) {
+      let b = byId.get(s.id);
+      if (!b) { b = { id: s.id, name: s.name, short: s.short, colour: s.colour, frac: new Float64Array(n) }; byId.set(s.id, b); }
+      b.frac[i] += s.frac;
+    }
+  });
+  const bands = [...byId.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return { Tc, bands };
+}
+
 // Phases against temperature for one charge: stacked fractions from the path, with a cursor at the current temperature.
-// Returns the legend: [{ key, name, label, colour }].
-export function drawPhasesVsT(canvas, path, TC) {
+// context: from contextOf(path.phases), the same as the phase list uses. Returns the legend: [{ id, name, colour }].
+export function drawPhasesVsT(canvas, path, TC, context = {}) {
   if (!path || !path.T || path.T.length < 2) { message(canvas, 'Working out this mixture...'); return []; }
   const { ctx, w, h } = fitCanvas(canvas);
   ctx.fillStyle = BG; ctx.fillRect(0, 0, w, h);
   const pl = 44, pr = 12, pt = 10, pb = 30;
-  const Tc = path.T.map((T) => T - 273.15);
+  const { Tc, bands } = bandsVsT(path, context);
   const liqC = path.liquidus != null ? path.liquidus - 273.15 : Tc[Tc.length - 1];
   const x0 = 25, x1 = Math.min(Tc[Tc.length - 1], Math.max(TC + 80, liqC + 200, 900));
   const px = (T) => pl + ((T - x0) / (x1 - x0)) * (w - pl - pr);
   const py = (f) => h - pb - f * (h - pb - pt);
-
-  // stable keys: a name, with #n for the n-th repeat of that name within one temperature
-  const keys = [], info = {};
-  const rows = path.phases.map((list) => {
-    const seen = {};
-    return list.map((p) => {
-      const k = seen[p.name] = (seen[p.name] ?? -1) + 1;
-      const key = k ? `${p.name}#${k}` : p.name;
-      if (!info[key]) { keys.push(key); info[key] = { key, name: p.name, label: (p.label || p.name) + (k ? ' (second)' : ''), colour: phaseColour(p.name, k, richOfKey(p)) }; }
-      return { key, frac: p.frac };
-    });
-  });
 
   ctx.strokeStyle = GRID; ctx.fillStyle = TXT; ctx.font = '11px system-ui,sans-serif';
   for (const f of [0, 0.25, 0.5, 0.75, 1]) {
@@ -203,23 +165,21 @@ export function drawPhasesVsT(canvas, path, TC) {
 
   const idx = Tc.map((T, i) => i).filter((i) => Tc[i] >= x0 && Tc[i] <= x1);
   const cum = new Array(idx.length).fill(0);
-  for (const key of keys) {
-    const tops = idx.map((i, j) => {
-      const r = rows[i] || [];
-      const hit = r.find((e) => e.key === key);
-      cum[j] += hit ? hit.frac : 0;
-      return cum[j];
-    });
-    const bottoms = idx.map((i, j) => tops[j] - ((rows[i] || []).find((e) => e.key === key)?.frac ?? 0));
-    ctx.fillStyle = info[key].colour; ctx.globalAlpha = 0.85; ctx.beginPath();
+  const shown = [];
+  for (const b of bands) {
+    const tops = idx.map((i, j) => { cum[j] += b.frac[i]; return cum[j]; });
+    const bottoms = idx.map((i, j) => tops[j] - b.frac[i]);
+    if (!idx.some((i) => b.frac[i] > 1e-9)) continue;
+    shown.push({ id: b.id, name: b.name, colour: b.colour });
+    ctx.fillStyle = b.colour; ctx.beginPath();
     idx.forEach((i, j) => { const x = px(Tc[i]), y = py(Math.min(1, tops[j])); if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
     for (let j = idx.length - 1; j >= 0; j--) ctx.lineTo(px(Tc[idx[j]]), py(Math.min(1, bottoms[j])));
-    ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.closePath(); ctx.fill();
   }
   // cursor at the current temperature
   const cx = px(Math.min(x1, Math.max(x0, TC)));
   ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(cx, pt); ctx.lineTo(cx, h - pb); ctx.stroke(); ctx.lineWidth = 1;
-  return keys.map((k) => info[k]);
+  return shown;
 }
 
 // Quench result: surface, mid-radius and centre temperature (C) against time (s), at most 8 ticks per axis.

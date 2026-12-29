@@ -23,6 +23,7 @@ import { ELEMENTS } from '../data/elements.js';
 import { QUENCHANTS, QUENCH_RUN_S, steelK } from '../model/quench.js';
 import { gammaEnthalpy, gammaTemperature, tableEnthalpy } from '../model/feCTable.js';
 import { kvCritical, kvRates } from '../model/hardenability.js';
+import { richestOf, phaseKeys } from '../thermo/path.js';
 
 export const LIQUID = 'LIQUID';
 // liquid phases are named LIQUID, or LIQUID with a suffix when there are two immiscible liquids (as src/thermo/path.js)
@@ -58,24 +59,7 @@ export function liquidOf(list) {
   return s;
 }
 
-// Identity of a phase: its name and its richest element (by wt, or by x when there is no wt). Two phases with the same
-// structure (two FCC_A1 copies, a copper-rich fcc and an iron-rich fcc) are different phases; the name alone is not an identity.
-export function richestOf(p) {
-  const comp = p?.w && Object.keys(p.w).length ? p.w : (p?.x ?? {});
-  let top = '', best = -Infinity;
-  for (const [el, v] of Object.entries(comp)) if (v > best) { best = v; top = el; }
-  return top;
-}
-// One key per entry of a phase list: name|richest element, with #2, #3 for a repeat of the same identity in one list.
-export function phaseKeys(list) {
-  const seen = new Map();
-  return (list ?? []).map((p) => {
-    const base = `${p.name}|${richestOf(p)}`;
-    const k = seen.get(base) ?? 0;
-    seen.set(base, k + 1);
-    return k ? `${base}#${k + 1}` : base;
-  });
-}
+export { richestOf, phaseKeys };
 const PHASE_FRAC_SIG = 1e-4;     // phases below this fraction do not count for the phase set of a point
 const lerpMap = (a = {}, b = {}, t) => {
   const out = {};
@@ -473,9 +457,10 @@ export function runQuench({ path, T0K, diameter_mm, bath = 'water', tEndS = null
   };
   const positions = [positionOf('surface', N - 1), positionOf('mid', MID), positionOf('center', 0)];
   const sMart = positions[0].martensite, cMart = positions[2].martensite;
+  // hardness of the structure is in the charge state (src/lab/hardness.js); this note gives the martensite fractions
   const hardnessNote = asp && kvOn
-    ? `Martensite at the surface ${(sMart * 100).toFixed(0)} %, at the centre ${(cMart * 100).toFixed(0)} %. Hardness is not computed; the hardness of martensite depends on its carbon content (not modelled here).`
-    : 'Hardness is not modelled for this charge.';
+    ? `Martensite at the surface ${(sMart * 100).toFixed(0)} %, at the centre ${(cMart * 100).toFixed(0)} %. The hardness of the structure is in the readout (estimate from the martensite and its carbon content).`
+    : null;
 
   return {
     bathKey, bathLabel: BATH_NAME[bathKey] ?? Q.label ?? bathKey, diameter_mm, T0K: T0, runTimeS: t,

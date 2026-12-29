@@ -289,10 +289,10 @@ test('Fe + 1 C + 30 Cu at 900 C: two fcc phases are listed, fractions sum to 100
   const ch = await chargeAt(FE_C_CU, 1173.15);
   const phases = ch.state().phases;
   const names = phases.map((q) => q.display);
-  assert.ok(names.includes('iron-rich fcc (austenite)'), `iron-rich fcc listed: ${names.join(', ')}`);
+  assert.ok(names.includes('austenite (fcc iron)'), `iron-rich fcc listed: ${names.join(', ')}`);
   assert.ok(names.includes('copper-rich fcc'), `copper-rich fcc listed: ${names.join(', ')}`);
   assert.ok(Math.abs(sumFrac(phases) - 1) < 1e-6, `fractions at 900 C sum to ${sumFrac(phases)}`);
-  const aust = phases.find((q) => q.display === 'iron-rich fcc (austenite)');
+  const aust = phases.find((q) => q.display === 'austenite (fcc iron)');
   assert.ok(aust.frac > 0.7, `austenite fraction ${aust.frac}`);
   ch.quench({ diameter_mm: 10, bath: 'water' });
   const fz = ch.state().phases;

@@ -10,10 +10,18 @@
 
 import { massOf, elementInfo, PathCurve, liquidOf, runQuench, LIQUID, isLiquidName, richestOf, phaseKeys } from './quenchCharge.js';
 import { QUENCHANTS } from '../model/quench.js';
+import { createTemper, TEMPER_STAGE_LIMIT } from './temper.js';
+import { styleOf, contextOf } from './phaseStyle.js';
+import { vickers, coolingRateAt700, hrcFromHv } from './hardness.js';
 
 // Area of each zone of a round bar (annuli r in [3R/4, R], [R/4, 3R/4], [0, R/4]), as fractions of the section.
 const ZONE_AREA = { surface: 0.4375, mid: 0.5, center: 0.0625 };
-const STEEL_RESTORE_MAX_K = 773;
+const ZONES = ['surface', 'mid', 'center'];
+// The tempering kinetics are integrated with the charge temperature changing by at most this much per sub-step.
+const MAX_TEMPER_DT_K = 1;
+const ALLOY_LIMIT_WT = 5;   // tempering kinetics and the hardness law are applied only up to this alloy total (wt%)
+// Shown on the page: the furnace clock runs at 300x, so one hour of tempering at 200 C is 12 s of real time.
+export const TEMPER_SPEED_NOTE = 'One hour at 200 C takes 12 s at 300x';
 
 // Product name for the colour and the atoms view. Only iron-rich fcc is austenite (x.FE > 0.5, or Fe > 50 wt%);
 // other fcc or bcc keep their lattice name (FCC_A1, BCC_A2) so the atoms view draws the right lattice, and their own label.
@@ -74,6 +82,22 @@ const MAX_HISTORY = 2000;
 const C_OF = (K) => Math.round(K - 273.15);
 const symLabel = (EL) => EL[0] + EL.slice(1).toLowerCase();
 
+// K: the lowest path temperature at which iron-rich fcc (austenite) is present: austenite starts to form on heating (Ae1).
+function austeniteStartK(curve) {
+  for (let i = 0; i < curve.T.length; i++) {
+    const ph = curve.phases[i] ?? [];
+    if (ph.some((p) => p.name === 'FCC_A1' && p.frac > 1e-6 && ((p.x?.FE ?? 0) > 0.5 || (p.w?.FE ?? 0) > 50))) return curve.T[i];
+  }
+  return null;
+}
+
+// Austenite composition (wt%) carried by the martensite, retained-austenite or bainite products of a quench; null if none.
+// The path gives mass FRACTIONS (w of the solver phases), so they are scaled to wt%.
+function austeniteWt(list) {
+  const p = (list ?? []).find((q) => q.w && Object.keys(q.w).length && /martens|retained|bainit/i.test(q.label ?? ''));
+  return p ? Object.fromEntries(Object.entries(p.w).map(([el, v]) => [el, 100 * v])) : null;
+}
+
 export function createCharge({ elementEnthalpy } = {}) {
   let grams = {};
   let H = 0;                 // J, total charge
@@ -91,6 +115,10 @@ export function createCharge({ elementEnthalpy } = {}) {
   let firstLiquidDone = false, fullLiquidDone = false;
   let refOffset = 0;         // J: the path's mixing term at 298.15 K, already included in H
   let pendingPours = [];     // pour descriptions waiting for the path; they become one log line with the new state
+  let aeKPath = null;        // K: temperature where austenite first appears on the path (austenite start on heating)
+  let temperers = null;      // { phases, zones: {surface, mid, center} } tempering of the quenched structure (null: none)
+  let tempLogged = { 1: false, 2: false, 3: false };
+  let hvFloor = null;        // HV: the lowest hardness of the quenched structure so far (hardness never rises on tempering)
 
   const totalG = () => Object.values(grams).reduce((a, b) => a + b, 0);
   const molsOf = (g) => Object.fromEntries(Object.entries(g).filter(([, v]) => v > 0).map(([el, v]) => [el, v / massOf(el)]));
@@ -123,6 +151,8 @@ export function createCharge({ elementEnthalpy } = {}) {
 
   // Phase events are logged only for an equilibrium state: none while a quenched structure is in force.
   function quietNow() { return !!frozen; }
+  // the path-wide naming context (two liquids anywhere on the path), the same one the page uses
+  function pathCtx() { return contextOf(curve ? curve.phases : []); }
 
   // Phase changes and liquid milestones, judged at the current temperature.
   // silent: the path was refined for the same composition (no temperature change): record the baseline, log nothing.
@@ -132,7 +162,7 @@ export function createCharge({ elementEnthalpy } = {}) {
     const ph = curve ? curve.phasesAt(TK) : [];
     const lf = liquidOf(ph);
     const present = new Map();
-    const keys = phaseKeys(ph), named = displayPhases(ph);
+    const keys = phaseKeys(ph), named = displayPhases(ph, { ...pathCtx(), TC });
     ph.forEach((p, i) => { if (p.frac > 1e-6 && !isLiquidName(p.name)) present.set(keys[i], named[i].display); });
     if (silent) { seen = present; prevLf = lf; return; }
     const quiet = quietNow() || !!pendingPours.length;
@@ -153,6 +183,7 @@ export function createCharge({ elementEnthalpy } = {}) {
     path = p;
     const refinement = !!curve && sameComposition(curve.n, p.n);
     curve = new PathCurve(p);
+    aeKPath = austeniteStartK(curve);
     // The path's enthalpy at 298.15 K is the mixing term of the composition (the element references are zero there).
     // Pours add element enthalpies; the mixing term changes with the composition, so H moves by its change.
     const ref = curve.hAt(T_AMBIENT_K) * curve.massKg;
@@ -168,7 +199,7 @@ export function createCharge({ elementEnthalpy } = {}) {
     observe(refinement);
     if (pendingPours.length) {
       const TC = C_OF(curve.tAtH(H / curve.massKg));
-      const now = displayPhases(curve.phasesAt(curve.tAtH(H / curve.massKg))).filter((q) => q.frac >= 0.005 && !isLiquidName(q.name))
+      const now = displayPhases(curve.phasesAt(curve.tAtH(H / curve.massKg)), { ...pathCtx(), TC }).filter((q) => q.frac >= 0.005 && !isLiquidName(q.name))
         .map((q) => q.display);
       const liq = liquidOf(curve.phasesAt(curve.tAtH(H / curve.massKg)));
       const state = liq > 0.995 ? 'liquid' : liq < 0.005 ? (now.join(', ') || 'solid') : `${Math.round(liq * 100)} % liquid`;
@@ -180,11 +211,14 @@ export function createCharge({ elementEnthalpy } = {}) {
   }
 
   // The quenched structure belongs to one composition and one thermal history: any change of composition ends it.
-  function dropFrozen(reason) {
+  function dropFrozen(reason, { full = null } = {}) {
     if (!frozen) return;
     frozen = null;
+    temperers = null;
+    tempLogged = { 1: false, 2: false, 3: false };
+    hvFloor = null;
     seen = null;           // the next equilibrium state starts a fresh comparison: no burst of phase events
-    say(`the quenched structure has gone: ${reason}`);
+    say(full ?? `the quenched structure has gone: ${reason}`);
   }
 
   function pour(el, g, { TK = T_AMBIENT_K, liquid = false } = {}) {
@@ -233,14 +267,19 @@ export function createCharge({ elementEnthalpy } = {}) {
       const dTdHtot = curve.dTdH(H / curve.massKg) / curve.massKg;                          // K per J
       let sub = remaining;
       const dTdt = Math.abs(rate) * dTdHtot;
-      if (dTdt > 0) sub = Math.min(sub, MAX_SUBSTEP_DT_K / dTdt);
+      // tempering is integrated with the temperature at the middle of each sub-step, which needs small steps in T
+      if (dTdt > 0) sub = Math.min(sub, (temperers ? MAX_TEMPER_DT_K : MAX_SUBSTEP_DT_K) / dTdt);
+      const Hold = H;
       H += rate * sub;
       const Hmin = curve.hAt(T_WALL_K) * curve.massKg;   // never below 25 C
       if (H < Hmin) H = Hmin;
       t += sub;
       remaining -= sub;
+      if (temperers) advanceTemper(sub, curve.tAtH((Hold + H) / 2 / curve.massKg));
       if (frozen && curve.tAtH(H / curve.massKg) >= frozen.threshold) {
-        dropFrozen(`reheated above ${C_OF(frozen.threshold)} C`);
+        const TC = C_OF(frozen.threshold);
+        if (frozen.steel) dropFrozen('', { full: `austenite forms again above ${TC} C: the quenched and tempered structure is gone` });
+        else dropFrozen(`reheated above ${TC} C`);
       }
       observe();
       record();
@@ -248,8 +287,9 @@ export function createCharge({ elementEnthalpy } = {}) {
   }
 
   // Quench: the charge goes to the bath temperature and keeps the products of the quench as its structure (state().phases).
-  // The structure is kept while T stays below the threshold: 0.5 x solidus, and 773 K for steel if that is lower.
-  // Tempering or any other kinetics on reheating is not modelled: above the threshold the equilibrium path takes over.
+  // Iron-base: the structure is kept until austenite forms again (Ae1 on the path); tempering of the martensite, bainite and
+  // retained austenite follows the charge temperature history (src/lab/temper.js). Other solids: kept below 0.5 x solidus.
+  // The former 773 K rule is removed (tests/labTemper.test.mjs).
   function quench({ diameter_mm = 10, bath = 'water' } = {}) {
     if (pending || !curve) throw new Error('nothing to quench yet: wait for the equilibrium path');
     const T0 = T();
@@ -273,12 +313,35 @@ export function createCharge({ elementEnthalpy } = {}) {
     for (const q of phases) q.frac /= tot;
     const TmedC = QUENCHANTS[bath]?.TmediumC ?? 20;
     const bathK = Math.max(curve.Tmin, TmedC + 273.15);
-    const steel = res.regime === 'austenite';
-    const threshold = steel ? Math.min(0.5 * curve.solidusK, STEEL_RESTORE_MAX_K) : 0.5 * curve.solidusK;
+    // Iron-base charges keep the quenched structure until austenite forms again (Ae1 on the path). Other solids keep it
+    // below 0.5 x solidus, as before.
+    const comp = composition();
+    const ironBase = (comp.wt.FE ?? 0) >= 50;
+    const steel = ironBase && aeKPath != null;
+    const threshold = steel ? aeKPath : 0.5 * curve.solidusK;
+    const hasMA = phases.some((p) => /martens|retained/i.test(p.label ?? ''));
+    const w = austeniteWt(phases) ?? comp.wt;
+    const alloyTot = Object.entries(w).filter(([el]) => el !== 'C' && el !== 'FE').reduce((a, [, v]) => a + (v ?? 0), 0);
+    const tempers = ironBase && hasMA && alloyTot <= ALLOY_LIMIT_WT;
     H = curve.hAt(bathK) * curve.massKg;
     Tlast = bathK; wantT = null; addH = 0; pending = false;
-    frozen = { ...res, bathK, threshold, zones, phases };
-    say(`quenched in ${res.bathLabel}: ${diameter_mm} mm bar from ${C_OF(T0)} C, now ${C_OF(bathK)} C; the structure is kept below ${C_OF(threshold)} C (tempering not modelled)`);
+    temperers = null;
+    tempLogged = { 1: false, 2: false, 3: false };
+    hvFloor = null;
+    frozen = { ...res, bathK, threshold, zones, phases, steel, aeK: aeKPath, vrKph: coolingRateAt700(res.t, res.mid) };
+    let tail;
+    if (tempers) {
+      temperers = {
+        phases: createTemper({ products: phases, w }),
+        zones: Object.fromEntries(ZONES.map((z) => [z, createTemper({ products: zones[z] ?? [], w })])),
+      };
+      tail = 'tempering follows the charge temperature history; the structure is lost when austenite forms again above ' + `${C_OF(threshold)} C`;
+    } else if (steel) {
+      tail = hasMA && alloyTot > ALLOY_LIMIT_WT
+        ? `tempering is modelled only for low-alloy steel (alloy up to ${ALLOY_LIMIT_WT} wt%); the structure is kept until austenite forms again above ${C_OF(threshold)} C`
+        : `the structure is kept until austenite forms again above ${C_OF(threshold)} C`;
+    } else tail = `the structure is kept below ${C_OF(threshold)} C`;
+    say(`quenched in ${res.bathLabel}: ${diameter_mm} mm bar from ${C_OF(T0)} C, now ${C_OF(bathK)} C; ${tail}`);
     record();
     return frozen;
   }
@@ -295,18 +358,72 @@ export function createCharge({ elementEnthalpy } = {}) {
     return { wt, at };
   }
 
+  // Advance the tempering of the quenched structure by dt at the temperature TKm, then keep the frozen products and the
+  // zone products in step with it and log the stage starts.
+  function advanceTemper(dt, TKm) {
+    temperers.phases.step(dt, TKm);
+    for (const z of ZONES) temperers.zones[z].step(dt, TKm);
+    frozen.phases = temperers.phases.state().phases;
+    for (const z of ZONES) frozen.zones[z] = temperers.zones[z].phases();
+    const [f1, f2, f3] = temperers.phases.fractions();
+    const TC = C_OF(TKm);
+    const starts = [
+      [1, f1, `tempering: carbon starts to leave the martensite at ${TC} C`],
+      [2, f2, `tempering: retained austenite is decomposing at ${TC} C`],
+      [3, f3, `tempering: cementite forms, the martensite softens at ${TC} C`],
+    ];
+    for (const [k, f, msg] of starts) {
+      if (!tempLogged[k] && f > TEMPER_STAGE_LIMIT) { tempLogged[k] = true; say(msg); }
+    }
+  }
+
+  // Tempering state for the page: null when the quenched structure is not tempered.
+  // Tempering state for the page: null when the quenched structure is not tempered. P is the Hollomon-Jaffe parameter
+  // T(K)(20 + log10 t_h)/1000 reached by the charge's temperature history (t_h: equivalent hours).
+  function temperState() {
+    if (!temperers) return null;
+    const st = temperers.phases.state();
+    return { fraction: st.f1, stage: st.stage, f1: st.f1, f2: st.f2, f3: st.f3, HJP: st.P > 0 ? st.P : null };
+  }
+
+  // Hardness: iron-base charges only, solid only. Quenched: the frozen products with their tempering (HV never rises while
+  // tempering). Slowly cooled: the equilibrium ferrite and cementite below the austenite start, with the cooling rate
+  // through 700 C from the history.
+  function hardnessNow() {
+    const comp = composition();
+    if ((comp.wt.FE ?? 0) < 50) return null;
+    if (liquidNow() > 1e-6) return null;
+    const TK = T();
+    if (frozen) {
+      const P = temperers ? temperers.phases.P : 0;
+      const r0 = vickers({ products: frozen.phases, w: austeniteWt(frozen.phases) ?? comp.wt, P, vrKph: frozen.vrKph });
+      if (r0.HV == null) return { HV: null, HRC: null, valid: r0.valid, note: r0.note };
+      if (hvFloor == null || r0.HV < hvFloor) hvFloor = r0.HV;
+      const HV = hvFloor;
+      return { HV, HRC: hrcFromHv(HV), valid: r0.valid, note: r0.note };
+    }
+    if (!curve || (aeKPath != null && TK >= aeKPath)) return null;
+    const vr = coolingRateAt700(history.map((h) => h.t), history.map((h) => h.T));
+    if (vr == null) return { HV: null, HRC: null, valid: false, note: 'no cooling history through 700 C yet: no hardness value' };
+    const products = curve.phasesAt(TK).filter((p) => p.frac > 1e-9 && !isLiquidName(p.name)).map((p) => ({ name: p.name, label: p.label, frac: p.frac }));
+    const r = vickers({ products, w: comp.wt, vrKph: vr });
+    return { HV: r.HV, HRC: r.HRC, valid: r.valid, note: `slowly cooled: ${r.note}` };
+  }
+
   function state() {
     const TK = T();
     const lf = liquidNow();
     const phases = displayPhases(frozen ? frozen.phases.map((q) => ({ ...q }))
       : curve ? curve.phasesAt(TK).filter((p) => p.frac > 1e-9).map((p) => ({ name: p.name, label: p.label, frac: p.frac, x: p.x, w: p.w }))
-      : []);
-    return { T: TK, liquidFrac: lf, phases, composition: composition(), frozen, pending, t, grams: { ...grams } };
+      : [], { ...pathCtx(), TC: TK - 273.15 });
+    return { T: TK, liquidFrac: lf, phases, composition: composition(), frozen, pending, t, grams: { ...grams },
+      temper: temperState(), hardness: hardnessNow() };
   }
 
   function reset() {
     grams = {}; H = 0; refOffset = 0; path = null; curve = null; pending = false; wantT = null; addH = 0; Tlast = T_AMBIENT_K;
     t = 0; log = []; history = []; frozen = null; seen = null; prevLf = 0; firstLiquidDone = false; fullLiquidDone = false;
+    aeKPath = null; temperers = null; tempLogged = { 1: false, 2: false, 3: false }; hvFloor = null;
   }
 
   return {
@@ -320,26 +437,13 @@ export function createCharge({ elementEnthalpy } = {}) {
   };
 }
 
-// Phase names as the page shows them. A phase is identified by its name and richest element (phaseKeys). Iron-based
-// fcc and bcc are "austenite (fcc iron)" and "ferrite (bcc iron)" when alone, "iron-rich fcc (austenite)" when a second
-// phase of the same structure is present; any other repeated structure is named by its richest element ("copper-rich fcc").
-// A single phase of another kind keeps its label.
-const PHASE_BASE = { FCC_A1: 'fcc', BCC_A2: 'bcc', HCP_A3: 'hcp', LIQUID: 'liquid' };
-export function displayPhases(list) {
-  const counts = {};
-  for (const p of list) counts[p.name] = (counts[p.name] ?? 0) + 1;
+// Phase names as the page shows them: the same names and colours as the phase list, the charts and the microscope
+// (src/lab/phaseStyle.js). context: { multiLiquid, TC } (contextOf of the path; the temperature of the phases, C).
+export function displayPhases(list, context = {}) {
   const keys = phaseKeys(list);
   return list.map((p, i) => {
-    const rich = richestOf(p);
-    const ironRich = rich === 'FE' && (p.name === 'FCC_A1' || p.name === 'BCC_A2');
-    if (counts[p.name] < 2) {
-      if (ironRich) return { ...p, key: keys[i], display: p.name === 'FCC_A1' ? 'austenite (fcc iron)' : 'ferrite (bcc iron)' };
-      return { ...p, key: keys[i], display: p.label || p.name };
-    }
-    if (ironRich) return { ...p, key: keys[i], display: p.name === 'FCC_A1' ? 'iron-rich fcc (austenite)' : 'iron-rich bcc (ferrite)' };
-    const richName = rich ? elementInfo(rich).name.toLowerCase() : 'mixed';
-    const base = PHASE_BASE[p.name] ?? String(p.label || p.name).replace(/ solid solution$/, '');
-    return { ...p, key: keys[i], display: `${richName}-rich ${base}` };
+    const style = styleOf(p, context);
+    return { ...p, key: keys[i], display: style.name, id: style.id, colour: style.colour };
   });
 }
 
