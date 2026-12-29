@@ -25,6 +25,11 @@ function loadZhou() {
 }
 
 // Meyer-Entel (1998) iron, the one available EAM with a stable fcc phase at high temperature; started as fcc (a = 3.65 A) to show austenite. Free-energy check: fcc is the lower-free-energy phase at 900-1300 K in this potential (MILESTONES.md); loaded on first use.
+let mgPromise = null, mgTable = null;
+function loadMg() {   // Sun, Mendelev et al. 2006 hcp Mg (Finnis-Sinclair format), loaded on first use
+  if (!mgPromise) mgPromise = fetchText('../data/eam/Mg_Sun2006.eam.fs.gz', true).then((t) => { mgTable = parseSetfl(t, { fs: true }); return mgTable; });
+  return mgPromise;
+}
 let mePromise = null, meTable = null;
 function loadME() {
   if (!mePromise) mePromise = fetchText('../data/eam/Fe_MeyerEntel1998.eam.gz', true).then((t) => { meTable = parseFuncfl(t); return meTable; });
@@ -44,14 +49,20 @@ export function createMdView(canvas, { symbol = 'Cu', ratio = 1, stepsPerFrame =
   let md = null, pot = null, slabH = 0, curSymbol = null, curRatio = ratio;
   let loading = false;
   function build(tab, elementIndex, over = null) {
-    const E = tab.elements[elementIndex], lat = over ? over.structure : E.lattice, a0 = over ? over.a : E.a0, nxy = Math.ceil((2.05 * tab.cutoff) / a0);   // lateral size must exceed twice the cutoff
-    pot = { a0, nn: lat === 'bcc' ? (a0 * Math.sqrt(3)) / 2 : a0 / Math.SQRT2 };
-    md = new EamMD({ table: tab, element: elementIndex, nx: nxy, ny: nxy, nz: 4, a: a0 * 1.003, structure: lat, T: 300, seed: 21, skipBoxCheck: true });   // checked below, after the vacuum is added
+    const E = tab.elements[elementIndex], lat = over ? over.structure : E.lattice, a0 = over ? over.a : E.a0, ca = over?.ca ?? E.ca ?? 1.633, nxy = Math.ceil((2.05 * tab.cutoff) / (lat === 'hcp' ? a0 : a0));   // lateral size must exceed twice the cutoff
+    pot = { a0, nn: lat === 'bcc' ? (a0 * Math.sqrt(3)) / 2 : lat === 'hcp' ? a0 : a0 / Math.SQRT2, slab: lat === 'hcp' ? 4 * a0 * ca : 4 * a0 };
+    md = new EamMD({ table: tab, element: elementIndex, nx: nxy, ny: nxy, nz: 4, a: a0 * 1.003, structure: lat, ca, T: 300, seed: 21, skipBoxCheck: true });   // checked below, after the vacuum is added
   }
   function load(sym, newRatio) {
     curSymbol = sym; curRatio = newRatio; md = null;
     const entry = MD_REGISTRY[sym];
     if (!entry) throw new Error(`no molecule-view potential for ${sym}`);
+    if (entry.source === 'eam-mg') {
+      loading = !mgTable;
+      const finish = (tab) => { if (curSymbol !== sym) return; build(tab, 0, { structure: 'hcp', a: 3.209, ca: 1.623 }); finishLoad(); loading = false; };
+      if (mgTable) finish(mgTable); else loadMg().then(finish);
+      return;
+    }
     if (entry.source === 'meyer-entel-fcc') {
       loading = !meTable;
       const finish = (tab) => { if (curSymbol !== sym) return; build(tab, 0, { structure: 'fcc', a: 3.65 }); finishLoad(); loading = false; };
@@ -69,7 +80,7 @@ export function createMdView(canvas, { symbol = 'Cu', ratio = 1, stepsPerFrame =
   function finishLoad() {
     md.Lz += 16; md.assertBox();   // slab thickness may be below twice the cutoff; with the vacuum the periodic images in z are separated by more than the cutoff                                 // 16 A of vacuum: two free surfaces
     md.computeForces();
-    slabH = 4 * pot.a0;
+    slabH = pot.slab;
     camera.position.set(md.Lx * 1.5, slabH * 1.3, md.Lx * 1.5);
     camera.far = md.Lx * 12; camera.updateProjectionMatrix();
     camera.lookAt(md.Lx / 2, slabH / 2, md.Ly / 2);
