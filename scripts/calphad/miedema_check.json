@@ -1,0 +1,1207 @@
+{
+ "summary": {
+  "temperature_K": 1800.0,
+  "count": 118,
+  "mean_error_kJ": -0.35,
+  "mean_abs_error_kJ": 7.21,
+  "rms_error_kJ": 11.91,
+  "right_sign_fraction": 0.888,
+  "right_sign_count": 103,
+  "sign_compared_count": 116,
+  "takeuchi_inoue_check": "not available (paper's table not readable)"
+ },
+ "worst_ten": [
+  "C-TI",
+  "CU-NB",
+  "C-CU",
+  "AL-NI",
+  "NI-SI",
+  "AL-C",
+  "C-CR",
+  "C-SI",
+  "FE-ZR",
+  "FE-SI"
+ ],
+ "pairs": [
+  {
+   "pair": "AG-BI",
+   "source": "solder.tdb",
+   "assessed_kJ": 2.721,
+   "miedema_kJ": 1.855,
+   "error_kJ": -0.866,
+   "abs_error_kJ": 0.866,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "AG-CU",
+   "source": "solder.tdb",
+   "assessed_kJ": 4.331,
+   "miedema_kJ": 2.158,
+   "error_kJ": -2.172,
+   "abs_error_kJ": 2.172,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "AG-PB",
+   "source": "solder.tdb",
+   "assessed_kJ": 4.557,
+   "miedema_kJ": 2.639,
+   "error_kJ": -1.918,
+   "abs_error_kJ": 1.918,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "AG-SB",
+   "source": "solder.tdb",
+   "assessed_kJ": -0.205,
+   "miedema_kJ": -3.564,
+   "error_kJ": -3.359,
+   "abs_error_kJ": 3.359,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "AG-SN",
+   "source": "solder.tdb",
+   "assessed_kJ": -1.287,
+   "miedema_kJ": -2.935,
+   "error_kJ": -1.648,
+   "abs_error_kJ": 1.648,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "AL-C",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": 10.215,
+   "miedema_kJ": -17.322,
+   "error_kJ": -27.538,
+   "abs_error_kJ": 27.538,
+   "sign_ok": false,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "AL-CO",
+   "source": "mc_ni_v2036.tdb",
+   "assessed_kJ": -39.425,
+   "miedema_kJ": -18.833,
+   "error_kJ": 20.592,
+   "abs_error_kJ": 20.592,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "AL-CR",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -7.25,
+   "miedema_kJ": -9.912,
+   "error_kJ": -2.662,
+   "abs_error_kJ": 2.662,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "AL-CU",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -16.656,
+   "miedema_kJ": -7.6,
+   "error_kJ": 9.055,
+   "abs_error_kJ": 9.055,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "AL-FE",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -22.994,
+   "miedema_kJ": -11.118,
+   "error_kJ": 11.876,
+   "abs_error_kJ": 11.876,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "AL-MG",
+   "source": "mc_al_v2037.tdb",
+   "assessed_kJ": -3.0,
+   "miedema_kJ": -1.886,
+   "error_kJ": 1.114,
+   "abs_error_kJ": 1.114,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "AL-MN",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -16.543,
+   "miedema_kJ": -19.086,
+   "error_kJ": -2.542,
+   "abs_error_kJ": 2.542,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "AL-MO",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -25.0,
+   "miedema_kJ": -5.07,
+   "error_kJ": 19.93,
+   "abs_error_kJ": 19.93,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "AL-NB",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -22.75,
+   "miedema_kJ": -18.184,
+   "error_kJ": 4.566,
+   "abs_error_kJ": 4.566,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "AL-NI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -51.777,
+   "miedema_kJ": -22.381,
+   "error_kJ": 29.396,
+   "abs_error_kJ": 29.396,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "AL-SI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -2.914,
+   "miedema_kJ": -2.319,
+   "error_kJ": 0.595,
+   "abs_error_kJ": 0.595,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "AL-TI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -29.512,
+   "miedema_kJ": -29.427,
+   "error_kJ": 0.085,
+   "abs_error_kJ": 0.085,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "AL-V",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -12.681,
+   "miedema_kJ": -16.262,
+   "error_kJ": -3.581,
+   "abs_error_kJ": 3.581,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "AL-W",
+   "source": "mc_ni_v2036.tdb",
+   "assessed_kJ": -17.5,
+   "miedema_kJ": -1.971,
+   "error_kJ": 15.529,
+   "abs_error_kJ": 15.529,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "AL-ZN",
+   "source": "mc_al_v2037.tdb",
+   "assessed_kJ": 2.616,
+   "miedema_kJ": 0.589,
+   "error_kJ": -2.028,
+   "abs_error_kJ": 2.028,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "AL-ZR",
+   "source": "mc_al_v2037.tdb",
+   "assessed_kJ": -37.5,
+   "miedema_kJ": -43.392,
+   "error_kJ": -5.892,
+   "abs_error_kJ": 5.892,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "BI-CU",
+   "source": "solder.tdb",
+   "assessed_kJ": 5.961,
+   "miedema_kJ": 6.06,
+   "error_kJ": 0.099,
+   "abs_error_kJ": 0.099,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "BI-PB",
+   "source": "solder.tdb",
+   "assessed_kJ": -1.202,
+   "miedema_kJ": -0.034,
+   "error_kJ": 1.168,
+   "abs_error_kJ": 1.168,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "BI-SN",
+   "source": "solder.tdb",
+   "assessed_kJ": 0.112,
+   "miedema_kJ": 1.31,
+   "error_kJ": 1.199,
+   "abs_error_kJ": 1.199,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "C-CO",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -26.985,
+   "miedema_kJ": -34.017,
+   "error_kJ": -7.031,
+   "abs_error_kJ": 7.031,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "C-CR",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -22.632,
+   "miedema_kJ": -49.789,
+   "error_kJ": -27.157,
+   "abs_error_kJ": 27.157,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "C-CU",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": 18.75,
+   "miedema_kJ": -22.116,
+   "error_kJ": -40.866,
+   "abs_error_kJ": 40.866,
+   "sign_ok": false,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "C-FE",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -31.08,
+   "miedema_kJ": -40.897,
+   "error_kJ": -9.817,
+   "abs_error_kJ": 9.817,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "C-MN",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -42.06,
+   "miedema_kJ": -49.937,
+   "error_kJ": -7.877,
+   "abs_error_kJ": 7.877,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "C-MO",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -54.45,
+   "miedema_kJ": -54.775,
+   "error_kJ": -0.325,
+   "abs_error_kJ": 0.325,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "C-NB",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -79.437,
+   "miedema_kJ": -78.951,
+   "error_kJ": 0.486,
+   "abs_error_kJ": 0.486,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "C-NI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -27.87,
+   "miedema_kJ": -31.106,
+   "error_kJ": -3.236,
+   "abs_error_kJ": 3.236,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "C-SI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -33.25,
+   "miedema_kJ": -8.431,
+   "error_kJ": 24.819,
+   "abs_error_kJ": 24.819,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "C-TI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -31.875,
+   "miedema_kJ": -81.127,
+   "error_kJ": -49.252,
+   "abs_error_kJ": 49.252,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "C-V",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -71.049,
+   "miedema_kJ": -64.005,
+   "error_kJ": 7.044,
+   "abs_error_kJ": 7.044,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "C-W",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -26.98,
+   "miedema_kJ": -50.292,
+   "error_kJ": -23.312,
+   "abs_error_kJ": 23.312,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "C-ZR",
+   "source": "mc_ni_v2036.tdb",
+   "assessed_kJ": -76.355,
+   "miedema_kJ": -93.938,
+   "error_kJ": -17.583,
+   "abs_error_kJ": 17.583,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CO-CR",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -0.759,
+   "miedema_kJ": -4.471,
+   "error_kJ": -3.713,
+   "abs_error_kJ": 3.713,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CO-CU",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": 8.8,
+   "miedema_kJ": 6.463,
+   "error_kJ": -2.337,
+   "abs_error_kJ": 2.337,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CO-FE",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -2.438,
+   "miedema_kJ": -0.568,
+   "error_kJ": 1.87,
+   "abs_error_kJ": 1.87,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CO-MN",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -7.369,
+   "miedema_kJ": -5.194,
+   "error_kJ": 2.175,
+   "abs_error_kJ": 2.175,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CO-MO",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -17.279,
+   "miedema_kJ": -4.904,
+   "error_kJ": 12.375,
+   "abs_error_kJ": 12.375,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CO-NB",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -21.257,
+   "miedema_kJ": -24.449,
+   "error_kJ": -3.192,
+   "abs_error_kJ": 3.192,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CO-NI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": 0.333,
+   "miedema_kJ": -0.22,
+   "error_kJ": -0.552,
+   "abs_error_kJ": 0.552,
+   "sign_ok": false,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CO-V",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -17.442,
+   "miedema_kJ": -13.956,
+   "error_kJ": 3.487,
+   "abs_error_kJ": 3.487,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CO-W",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -14.425,
+   "miedema_kJ": -1.408,
+   "error_kJ": 13.017,
+   "abs_error_kJ": 13.017,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CR-CU",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": 16.433,
+   "miedema_kJ": 12.498,
+   "error_kJ": -3.935,
+   "abs_error_kJ": 3.935,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CR-FE",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -4.434,
+   "miedema_kJ": -1.462,
+   "error_kJ": 2.972,
+   "abs_error_kJ": 2.972,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CR-MG",
+   "source": "mc_al_v2037.tdb",
+   "assessed_kJ": 23.625,
+   "miedema_kJ": 23.846,
+   "error_kJ": 0.221,
+   "abs_error_kJ": 0.221,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CR-MN",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -3.752,
+   "miedema_kJ": 2.123,
+   "error_kJ": 5.875,
+   "abs_error_kJ": 5.875,
+   "sign_ok": false,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CR-MO",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": 3.952,
+   "miedema_kJ": 0.38,
+   "error_kJ": -3.573,
+   "abs_error_kJ": 3.573,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CR-NB",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -2.576,
+   "miedema_kJ": -7.192,
+   "error_kJ": -4.615,
+   "abs_error_kJ": 4.615,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CR-NI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": 0.079,
+   "miedema_kJ": -6.692,
+   "error_kJ": -6.772,
+   "abs_error_kJ": 6.772,
+   "sign_ok": false,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CR-SI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -29.804,
+   "miedema_kJ": -20.38,
+   "error_kJ": 9.425,
+   "abs_error_kJ": 9.425,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CR-TI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": 1.312,
+   "miedema_kJ": -7.451,
+   "error_kJ": -8.764,
+   "abs_error_kJ": 8.764,
+   "sign_ok": false,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CR-V",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -2.468,
+   "miedema_kJ": -1.965,
+   "error_kJ": 0.503,
+   "abs_error_kJ": 0.503,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CR-W",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -4.2,
+   "miedema_kJ": 0.966,
+   "error_kJ": 5.166,
+   "abs_error_kJ": 5.166,
+   "sign_ok": false,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CR-ZN",
+   "source": "mc_al_v2037.tdb",
+   "assessed_kJ": 4.75,
+   "miedema_kJ": 4.769,
+   "error_kJ": 0.019,
+   "abs_error_kJ": 0.019,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CR-ZR",
+   "source": "mc_al_v2037.tdb",
+   "assessed_kJ": -3.243,
+   "miedema_kJ": -11.984,
+   "error_kJ": -8.741,
+   "abs_error_kJ": 8.741,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CU-FE",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": 11.506,
+   "miedema_kJ": 12.969,
+   "error_kJ": 1.463,
+   "abs_error_kJ": 1.463,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CU-MG",
+   "source": "mc_al_v2037.tdb",
+   "assessed_kJ": -9.246,
+   "miedema_kJ": -4.394,
+   "error_kJ": 4.852,
+   "abs_error_kJ": 4.852,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CU-MN",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": 0.28,
+   "miedema_kJ": 3.759,
+   "error_kJ": 3.479,
+   "abs_error_kJ": 3.479,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CU-NB",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": 51.09,
+   "miedema_kJ": 2.589,
+   "error_kJ": -48.501,
+   "abs_error_kJ": 48.501,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CU-NI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": 2.94,
+   "miedema_kJ": 3.57,
+   "error_kJ": 0.63,
+   "abs_error_kJ": 0.63,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CU-PB",
+   "source": "solder.tdb",
+   "assessed_kJ": 6.862,
+   "miedema_kJ": 7.311,
+   "error_kJ": 0.449,
+   "abs_error_kJ": 0.449,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CU-SI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -9.922,
+   "miedema_kJ": -9.269,
+   "error_kJ": 0.653,
+   "abs_error_kJ": 0.653,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CU-SN",
+   "source": "solder.tdb",
+   "assessed_kJ": -2.251,
+   "miedema_kJ": -1.027,
+   "error_kJ": 1.224,
+   "abs_error_kJ": 1.224,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CU-V",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": 9.475,
+   "miedema_kJ": 4.971,
+   "error_kJ": -4.504,
+   "abs_error_kJ": 4.504,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CU-ZN",
+   "source": "mc_al_v2037.tdb",
+   "assessed_kJ": -10.174,
+   "miedema_kJ": -3.749,
+   "error_kJ": 6.425,
+   "abs_error_kJ": 6.425,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "CU-ZR",
+   "source": "mc_al_v2037.tdb",
+   "assessed_kJ": -15.421,
+   "miedema_kJ": -22.319,
+   "error_kJ": -6.898,
+   "abs_error_kJ": 6.898,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "FE-MG",
+   "source": "mc_al_v2037.tdb",
+   "assessed_kJ": 15.336,
+   "miedema_kJ": 17.7,
+   "error_kJ": 2.364,
+   "abs_error_kJ": 2.364,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "FE-MN",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -0.988,
+   "miedema_kJ": 0.229,
+   "error_kJ": 1.216,
+   "abs_error_kJ": 1.216,
+   "sign_ok": false,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "FE-MO",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -1.743,
+   "miedema_kJ": -1.988,
+   "error_kJ": -0.244,
+   "abs_error_kJ": 0.244,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "FE-NB",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -14.138,
+   "miedema_kJ": -15.648,
+   "error_kJ": -1.51,
+   "abs_error_kJ": 1.51,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "FE-NI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -4.595,
+   "miedema_kJ": -1.556,
+   "error_kJ": 3.038,
+   "abs_error_kJ": 3.038,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "FE-SI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -41.109,
+   "miedema_kJ": -17.739,
+   "error_kJ": 23.37,
+   "abs_error_kJ": 23.37,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "FE-TI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -17.837,
+   "miedema_kJ": -16.731,
+   "error_kJ": 1.106,
+   "abs_error_kJ": 1.106,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "FE-V",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -8.67,
+   "miedema_kJ": -7.142,
+   "error_kJ": 1.527,
+   "abs_error_kJ": 1.527,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "FE-W",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -0.902,
+   "miedema_kJ": -0.048,
+   "error_kJ": 0.854,
+   "abs_error_kJ": 0.854,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "FE-ZN",
+   "source": "mc_al_v2037.tdb",
+   "assessed_kJ": 14.522,
+   "miedema_kJ": 3.602,
+   "error_kJ": -10.92,
+   "abs_error_kJ": 10.92,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "FE-ZR",
+   "source": "mc_al_v2037.tdb",
+   "assessed_kJ": -0.674,
+   "miedema_kJ": -24.45,
+   "error_kJ": -23.776,
+   "abs_error_kJ": 23.776,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "MG-MN",
+   "source": "mc_al_v2037.tdb",
+   "assessed_kJ": 4.781,
+   "miedema_kJ": 10.115,
+   "error_kJ": 5.334,
+   "abs_error_kJ": 5.334,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "MG-NI",
+   "source": "mc_al_v2037.tdb",
+   "assessed_kJ": -12.728,
+   "miedema_kJ": -3.651,
+   "error_kJ": 9.076,
+   "abs_error_kJ": 9.076,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "MG-SI",
+   "source": "mc_al_v2037.tdb",
+   "assessed_kJ": -16.325,
+   "miedema_kJ": -9.238,
+   "error_kJ": 7.087,
+   "abs_error_kJ": 7.087,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "MG-ZN",
+   "source": "mc_al_v2037.tdb",
+   "assessed_kJ": -9.082,
+   "miedema_kJ": -3.497,
+   "error_kJ": 5.585,
+   "abs_error_kJ": 5.585,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "MG-ZR",
+   "source": "mc_al_v2037.tdb",
+   "assessed_kJ": 3.501,
+   "miedema_kJ": 5.722,
+   "error_kJ": 2.221,
+   "abs_error_kJ": 2.221,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "MN-MO",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -3.5,
+   "miedema_kJ": 4.91,
+   "error_kJ": 8.41,
+   "abs_error_kJ": 8.41,
+   "sign_ok": false,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "MN-NI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -11.106,
+   "miedema_kJ": -8.209,
+   "error_kJ": 2.896,
+   "abs_error_kJ": 2.896,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "MN-SI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -34.954,
+   "miedema_kJ": -28.271,
+   "error_kJ": 6.683,
+   "abs_error_kJ": 6.683,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "MN-TI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -8.5,
+   "miedema_kJ": -8.147,
+   "error_kJ": 0.353,
+   "abs_error_kJ": 0.353,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "MN-V",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -2.85,
+   "miedema_kJ": -0.717,
+   "error_kJ": 2.132,
+   "abs_error_kJ": 2.132,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "MN-ZN",
+   "source": "mc_al_v2037.tdb",
+   "assessed_kJ": -1.167,
+   "miedema_kJ": -6.433,
+   "error_kJ": -5.267,
+   "abs_error_kJ": 5.267,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "MN-ZR",
+   "source": "mc_al_v2037.tdb",
+   "assessed_kJ": -8.797,
+   "miedema_kJ": -15.253,
+   "error_kJ": -6.456,
+   "abs_error_kJ": 6.456,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "MO-NB",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": 0.0,
+   "miedema_kJ": -5.665,
+   "error_kJ": -5.665,
+   "abs_error_kJ": 5.665,
+   "sign_ok": null,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "MO-NI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -11.635,
+   "miedema_kJ": -7.337,
+   "error_kJ": 4.298,
+   "abs_error_kJ": 4.298,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "MO-SI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -36.65,
+   "miedema_kJ": -18.421,
+   "error_kJ": 18.229,
+   "abs_error_kJ": 18.229,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "MO-TI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -4.374,
+   "miedema_kJ": -3.627,
+   "error_kJ": 0.746,
+   "abs_error_kJ": 0.746,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "MO-V",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": 4.446,
+   "miedema_kJ": -0.029,
+   "error_kJ": -4.475,
+   "abs_error_kJ": 4.475,
+   "sign_ok": false,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "NB-NI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -20.009,
+   "miedema_kJ": -29.742,
+   "error_kJ": -9.732,
+   "abs_error_kJ": 9.732,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "NB-SI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -49.25,
+   "miedema_kJ": -38.721,
+   "error_kJ": 10.529,
+   "abs_error_kJ": 10.529,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "NB-TI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": 2.125,
+   "miedema_kJ": 1.981,
+   "error_kJ": -0.144,
+   "abs_error_kJ": 0.144,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "NB-V",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": 0.0,
+   "miedema_kJ": -1.041,
+   "error_kJ": -1.041,
+   "abs_error_kJ": 1.041,
+   "sign_ok": null,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "NB-W",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -8.511,
+   "miedema_kJ": -8.327,
+   "error_kJ": 0.184,
+   "abs_error_kJ": 0.184,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "NB-ZR",
+   "source": "mc_ni_v2036.tdb",
+   "assessed_kJ": 2.578,
+   "miedema_kJ": 3.924,
+   "error_kJ": 1.346,
+   "abs_error_kJ": 1.346,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "NI-SI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -52.101,
+   "miedema_kJ": -22.837,
+   "error_kJ": 29.264,
+   "abs_error_kJ": 29.264,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "NI-TI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -38.779,
+   "miedema_kJ": -34.373,
+   "error_kJ": 4.407,
+   "abs_error_kJ": 4.407,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "NI-V",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -17.043,
+   "miedema_kJ": -18.0,
+   "error_kJ": -0.957,
+   "abs_error_kJ": 0.957,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "NI-W",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": 4.072,
+   "miedema_kJ": -3.148,
+   "error_kJ": -7.221,
+   "abs_error_kJ": 7.221,
+   "sign_ok": false,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "NI-ZR",
+   "source": "mc_ni_v2036.tdb",
+   "assessed_kJ": -46.86,
+   "miedema_kJ": -48.023,
+   "error_kJ": -1.164,
+   "abs_error_kJ": 1.164,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "PB-SN",
+   "source": "solder.tdb",
+   "assessed_kJ": 1.342,
+   "miedema_kJ": 1.569,
+   "error_kJ": 0.227,
+   "abs_error_kJ": 0.227,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "SB-SN",
+   "source": "solder.tdb",
+   "assessed_kJ": -1.424,
+   "miedema_kJ": -1.279,
+   "error_kJ": 0.144,
+   "abs_error_kJ": 0.144,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "SI-TI",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -61.082,
+   "miedema_kJ": -48.951,
+   "error_kJ": 12.132,
+   "abs_error_kJ": 12.132,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "SI-V",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": -47.582,
+   "miedema_kJ": -31.216,
+   "error_kJ": 16.365,
+   "abs_error_kJ": 16.365,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "SI-ZN",
+   "source": "mc_al_v2037.tdb",
+   "assessed_kJ": 1.957,
+   "miedema_kJ": -0.893,
+   "error_kJ": -2.85,
+   "abs_error_kJ": 2.85,
+   "sign_ok": false,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "SI-ZR",
+   "source": "mc_al_v2037.tdb",
+   "assessed_kJ": -50.0,
+   "miedema_kJ": -66.068,
+   "error_kJ": -16.068,
+   "abs_error_kJ": 16.068,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "TI-V",
+   "source": "mc_fe_v2062.tdb",
+   "assessed_kJ": 0.35,
+   "miedema_kJ": -1.671,
+   "error_kJ": -2.021,
+   "abs_error_kJ": 2.021,
+   "sign_ok": false,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "TI-ZR",
+   "source": "mc_ni_v2036.tdb",
+   "assessed_kJ": -0.242,
+   "miedema_kJ": -0.24,
+   "error_kJ": 0.002,
+   "abs_error_kJ": 0.002,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  },
+  {
+   "pair": "W-ZR",
+   "source": "mc_ni_v2036.tdb",
+   "assessed_kJ": -9.0,
+   "miedema_kJ": -9.09,
+   "error_kJ": -0.09,
+   "abs_error_kJ": 0.09,
+   "sign_ok": true,
+   "takeuchi_inoue_kJ": null
+  }
+ ]
+}
