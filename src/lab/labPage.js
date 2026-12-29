@@ -8,7 +8,7 @@ import { styleOf, stylesOfList, contextOf } from './phaseStyle.js';
 import { hrcFromHv } from './hardness.js';
 import { COUPLING, EMISSIVITY, TEMPER_SPEED_NOTE } from './charge.js';
 import { createBenchScene } from './benchScene.js';
-import { createAtoms } from './atomsMix.js';
+import { createLiveAtoms } from '../atoms/liveAtoms.js';
 import { createMicroscope } from './microPhases.js';
 import { massOf } from './quenchCharge.js';
 import { createMockPathProvider, createMockCharge, MOCK_RECIPES, MOCK_PAIRS } from './mockLab.js';
@@ -24,7 +24,7 @@ const HOW = {
   phases: ['Phases', 'Each phase, its fraction and its composition come from a CALPHAD equilibrium (Gibbs energy minimised for this charge at this temperature). Compositions are in wt% from the same calculation. A phase has the same name and colour in the list, the charts and the microscope: the structure with its richest element (copper-rich fcc, austenite (fcc iron)), or the product name after a quench. After a quench the list shows the quenched products instead, each with the composition of the parent phase. Click a phase to show its atoms.'],
   pairs: ['Element pairs', 'A pair marked assessed has a CALPHAD assessment in the thermo database, with its source named there. A pair marked estimated has no assessment: its behaviour is a rough estimate (Miedema model) or unknown. Treat estimated pairs as guesses. A pair with no entry at all is also treated as unknown.'],
   micro: ['Microscope', 'An etched-section picture drawn from the phase list: grains of the matrix, second phases on the grain boundaries, in lamellar colonies, as particles or as graphite flakes, each covering an area equal to its fraction. Martensite is drawn as packets of laths between prior austenite grains, with retained austenite between the laths; bainite as darker sheaves; tempered martensite with carbide dots that grow as the temper goes on. Liquid is a smooth region with no grains. The magnification and the scale bar are a label: grain size is not computed.'],
-  atoms: ['Atoms', 'The crystal of the phase in view: fcc, bcc or hcp, or a disordered liquid. Each site is filled at random with the phase own composition. Carbon sits on octahedral sites as dark atoms. The shaking grows with temperature. This is a picture of structure and composition, not a relaxed or simulated cell.'],
+  atoms: ['Atoms', 'A molecular dynamics simulation of a thin periodic slab (about a thousand atoms, a few layers deep), with published embedded-atom potentials. The view makes the atoms follow the bench: the thermostat is mapped so that the model melts where the bench does; heat is added or removed to hold the solid fraction; a nucleus is started for you when freezing; the quench shear of iron is driven along the Bain path; carbon dissolving from or gathering into carbide is drawn as greatly accelerated hops (not simulated), with the iron then relaxed around it; the carbide crystal structure is not modelled. It runs in picoseconds, not furnace time. Elements with no potential are left out and named; above 15 atom percent nothing is shown.'],
   hardness: ['Hardness', 'Vickers hardness of the structure, from src/lab/hardness.js: Maynier-type equations for as-quenched martensite, bainite and ferrite-pearlite (cooling rate at 700 C from the charge history), and a tempering law for tempered martensite (Hollomon-Jaffe, anchored to handbook values for two steels, 1 h holds). Rockwell C is converted with the usual approximate table. It is an estimate for plain carbon and low-alloy steels, outside their range it is marked as an estimate, and it is not a measurement.'],
   temper: ['Tempering', 'Tempering of the quenched structure is modelled in the charge: carbon leaves the martensite, retained austenite decomposes and cementite forms, each by a Hollomon-Jaffe kinetic law, as the charge temperature history goes on. Holding at a temperature for an hour takes about an hour of simulated time (the speed slider sets how fast that runs). The stage names what is happening now.'],
   ttime: ['Temperature against time', 'Temperature from the enthalpy balance of this charge. The liquid fraction is the equilibrium liquid fraction at each temperature. The strip under the curve is the main phase at that time.'],
@@ -126,7 +126,7 @@ function init() {
     path: null, pathReq: 0, pathTimer: null, pathError: null, busy: false, notice: '', noticeUntil: 0,
     amount: 10, mode: 'power', holdTarget: 1000, holdI: 0, lastPowerW: 0,
     events: [], chargeLogSeen: 0, samples: [], lastSampleT: -1e9,
-    selectedKey: null, pickedKey: null, everHeated: false, zone: 'surface', wasFrozen: false, lastTC: 25, lastAtomTC: 0, lastAtomKey: '',
+    selectedKey: null, pickedKey: null, everHeated: false, zone: 'surface', wasFrozen: false, lastTC: 25,
     sigs: {}, lastUi: 0, lastCharts: 0, lastMicro: '', lastPtKey: '', context: { multiLiquid: false },
     bench: null, atoms: null, micro: null, ro: null,
   };
@@ -413,7 +413,7 @@ function init() {
       li.innerHTML = `<div class="row"><span><span class="sw" style="background:${colour}"></span> <b>${escapeHtml(p.label || p.name)}</b></span><span>${pct(p.frac)}</span></div>`
         + `<div class="bar"><i style="width:${(p.frac * 100).toFixed(2)}%;background:${colour}"></i></div>`
         + `<div class="comp">${escapeHtml(p.comp || 'composition not given')} wt%</div>`;
-      li.addEventListener('click', () => { app.pickedKey = p.key; app.selectedKey = p.key; app.sigs.phases = ''; app.lastAtomKey = ''; });
+      li.addEventListener('click', () => { app.pickedKey = p.key; app.selectedKey = p.key; app.sigs.phases = ''; });
       ul.appendChild(li);
     }
     // everything not listed above is one line, so the listed fractions always add up to 100 %
@@ -465,6 +465,22 @@ function init() {
     ul.appendChild(li);
   }
 
+  // A pure metal or a eutectic melts at one temperature, so the phases at T jump from solid to liquid. The enthalpy says how
+  // far through that step the charge is: the atoms view uses it to show solid and liquid side by side.
+  function meltingPlateau() {
+    const path = app.path, h = app.charge?.H;
+    if (!path?.H || h == null) return null;
+    let i = 0;
+    while (i < path.H.length - 2 && path.H[i + 1] <= h) i++;
+    if (path.T[i + 1] - path.T[i] > 1.5) return null;
+    const liquidIn = (list) => list.reduce((a, p) => a + (/^LIQUID/i.test(p.name) ? p.frac : 0), 0);
+    const u = Math.min(1, Math.max(0, (h - path.H[i]) / (path.H[i + 1] - path.H[i])));
+    const a = liquidIn(path.phases[i]), b = liquidIn(path.phases[i + 1]);
+    if (b - a < 0.05) return null;
+    const part = (list, w) => list.filter((p) => p.frac > 1e-6).map((p) => ({ name: p.name, label: p.label, frac: p.frac * w, x: p.x }));
+    return { liquidFrac: a + u * (b - a), phases: [...part(path.phases[i], 1 - u), ...part(path.phases[i + 1], u)] };
+  }
+
   function readout(now) {
     const st = app.charge.state();
     const TC = st.T - 273.15;
@@ -502,7 +518,12 @@ function init() {
     else if (app.describe) text = app.describe(st);
     else text = `${present().map(([el, g]) => `${g.toFixed(g < 10 ? 1 : 0)} g ${nameOf(el)}`).join(', ')}.`;
     if (!empty && !frozen) text += ` ${TC.toFixed(0)} C, ${stateWord}.`;
-    if (frozen) text += ` Quenched: the charge is at the bath temperature (${TC.toFixed(0)} C) and holds the quenched structure.`;
+    if (frozen) {
+      const atBath = Math.abs(st.T - frozen.bathK) < 5;
+      text += atBath ? ` Quenched: the charge is at the bath temperature (${TC.toFixed(0)} C) and holds the quenched structure.`
+        : frozen.steel && TC >= 100 ? ` Quenched steel, being tempered at ${TC.toFixed(0)} C.`
+        : ` Quenched structure, now at ${TC.toFixed(0)} C.`;
+    }
     if (!empty && !frozen && app.mode === 'power' && Number($('power').value) === 0 && !app.everHeated) {
       text += ' The metal is cold. Turn up the power, or set a temperature and press Hold.';
     }
@@ -538,18 +559,16 @@ function init() {
     renderContents();
     renderCompBar();
 
-    // atoms: the selected phase (the atoms caption names it as the list does)
-    const sel = list.find((p) => p.key === app.selectedKey) ?? null;
-    const atomKey = sel ? `${sel.key}|${sel.comp}|${sel.frac.toFixed(2)}` : '';
-    if (atomKey !== app.lastAtomKey || (sel && Math.abs(TC - app.lastAtomTC) > 150)) {
-      app.lastAtomKey = atomKey;
-      app.lastAtomTC = TC;
-      const info = app.atoms.setPhase(sel ? { name: sel.name, label: sel.label, x: sel.x, frac: sel.frac } : null, st.T);
-      $('atomNote').textContent = !sel ? 'Nothing in view yet.'
-        : /^No atomic picture/.test(info.note) ? info.note
-        : `${sel.label}: ${info.note.replace(/^Martensite: /, '')}`;
-      $('atomLegend').innerHTML = info.legend.slice(0, 8).map((e) => `<span><i class="sw" style="background:${e.colour}"></i>${titleCase(e.el)} ${(e.frac * 100).toFixed(1)}%</span>`).join('');
-    }
+    // atoms: the live simulation follows the bench; a clicked phase is shown on its own
+    const picked = list.findIndex((p) => p.key === app.pickedKey);
+    const plateau = frozen || st.pending ? null : meltingPlateau();
+    // after a quench the atoms show the same zone of the bar as the microscope (surface or centre), unless a phase is clicked
+    const zone = picked < 0 ? frozen?.zones?.[app.zone] ?? null : null;
+    app.atoms.update({
+      TK: st.T, liquidFrac: plateau?.liquidFrac ?? st.liquidFrac ?? 0, solidusK: app.path?.solidus ?? null, liquidusK: app.path?.liquidus ?? null,
+      phases: plateau?.phases ?? zone ?? (st.phases || []).map((p, i) => ({ name: p.name, label: list[i]?.label ?? p.label, frac: p.frac, x: p.x })),
+      selected: picked < 0 || plateau || zone ? null : picked, frozen, temper: st.temper ?? null,
+    });
 
     // microscope
     const zoneList = frozen?.zones?.[app.zone];
@@ -631,6 +650,7 @@ function init() {
       advance(dtReal);
       const st = app.charge.state();
       const fz = st.frozen;
+      const justQuenched = !!fz && !app.wasFrozen;
       if (fz && !app.wasFrozen) {
         const bathKey = fz.bathKey ?? $('bath').value;
         app.bench.quench({ TC0: app.lastTC, diameterMm: fz.diameter_mm ?? Number($('dia').value), bathKey: bathKey.startsWith('air') ? 'air' : bathKey });
@@ -642,7 +662,8 @@ function init() {
       }
       const TC = st.T - 273.15;
       const t = st.t ?? 0;
-      if (!fz && totalGrams() > 0 && t - app.lastSampleT >= 0.5) {
+      // the curve runs on through a quench and tempering; the quench itself takes no furnace time, so it gets its own point
+      if (totalGrams() > 0 && (t - app.lastSampleT >= 0.5 || justQuenched)) {
         app.lastSampleT = t;
         const list = listNow(st.phases || [], TC);
         const main = mainKey(list) ?? '';
@@ -656,7 +677,6 @@ function init() {
         power_kW: app.lastPowerW / 1000, dt: dtReal, barParked: !!fz && !app.heated, frozen: fz,
       });
       placeLayerLabels();
-      app.atoms.update(st.T, dtReal);
       if (now - app.lastUi > 120) {
         app.lastUi = now;
         readout(now);
@@ -807,7 +827,7 @@ function init() {
   async function start() {
     buildShelf(); buildBaths(); bindControls();
     app.bench = createBenchScene($('bench'));
-    app.atoms = createAtoms($('atoms'));
+    app.atoms = createLiveAtoms($('atoms'));
     app.micro = createMicroscope($('micro'));
     try {
       if (MOCK) loadMock(); else await loadReal();

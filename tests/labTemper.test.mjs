@@ -288,3 +288,32 @@ test('held-out check (4340 oil, 1080; recalled HB; printed, misses reported, not
   console.log(`\n${lines.join('\n')}\n`);
   assert.equal(lines.length, 1 + 5 + 3);
 });
+
+test('products carry their own carbon: it adds up to the charge before and after tempering, and bainite is listed once', async () => {
+  const c = await coldCharge('1080');
+  while (c.state().T < 900 + 273.15) c.step(5, { powerW: 4000 });
+  c.quench({ bath: 'water', diameter_mm: 25 });
+  const carbon = (list) => list.reduce((a, p) => a + p.frac * (p.w?.C ?? 0), 0);
+  const total = (list) => list.reduce((a, p) => a + p.frac, 0);
+  const check = (when) => {
+    const st = c.state();
+    for (const [where, list] of [['all', st.frozen.phases], ...Object.entries(st.frozen.zones)]) {
+      assert.ok(Math.abs(total(list) - 1) < 1e-9, `${when} ${where}: fractions sum to ${total(list)}`);
+      assert.ok(Math.abs(carbon(list) - 0.008) < 1e-6, `${when} ${where}: carbon ${carbon(list)}`);
+    }
+    return st;
+  };
+  check('as quenched');
+  while (c.state().T < 400 + 273.15) c.step(1, { powerW: 1500 });
+  c.step(3600, { powerW: 0 });
+  while (c.state().T < 400 + 273.15) c.step(1, { powerW: 1500 });
+  for (let i = 0; i < 600; i++) c.step(1, { powerW: c.state().T < 673 ? 1500 : 0 });
+  const st = check('tempered');
+  for (const list of [st.phases, ...Object.values(st.frozen.zones)]) {
+    assert.ok(list.filter((p) => /^bainite/i.test(p.label ?? '')).length <= 1, `bainite once: ${list.map((p) => p.label)}`);
+    for (const p of list.filter((q) => /^(cementite|fine carbide)$/.test(q.label ?? ''))) {
+      assert.ok(Math.abs(p.w.C - 0.0667) < 1e-9 && p.x.C === 0.25, `carbide composition ${JSON.stringify(p.w)}`);
+    }
+  }
+  assert.ok(st.temper.f1 > 0.9, `tempered (${st.temper.f1})`);
+});

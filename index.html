@@ -100,8 +100,7 @@
   .grid .wide { grid-column: 1 / -1; }
   canvas.chart { width: 100%; height: 230px; display: block; border-radius: 6px; }
   #micro { width: 100%; max-width: 480px; aspect-ratio: 1 / 1; height: auto; display: block; margin: 0 auto; border-radius: 6px; background: #05070b; }
-  #atoms { width: 100%; max-width: 480px; aspect-ratio: 1 / 1; height: auto; border-radius: 6px; overflow: hidden; background: #0b0f16; position: relative; margin: 0 auto; }
-  #atoms canvas { display: block; }
+  #atoms { width: 100%; height: 580px; border-radius: 6px; overflow: hidden; background: #0b0f16; position: relative; }
   .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; margin: 6px 0 0; color: var(--muted); }
   .legend span { display: inline-flex; align-items: center; gap: 5px; }
   .zone { display: flex; gap: 6px; align-items: center; margin: 6px 0; }
@@ -208,6 +207,11 @@
     <p class="note" id="quenchNote">Quench works for any charge that is above 100 C.</p>
 
     <section class="grid" aria-label="Views">
+      <figure class="panel wide">
+        <h2>Atoms <button class="how" data-how="atoms" type="button">how?</button></h2>
+        <div id="atoms"></div>
+      </figure>
+
       <figure class="panel">
         <h2>Microscope <button class="how" data-how="micro" type="button">how?</button></h2>
         <canvas id="micro" aria-label="Micrograph of the charge"></canvas>
@@ -220,12 +224,7 @@
         <div class="legend" id="microLegend"></div>
       </figure>
     
-      <figure class="panel">
-        <h2>Atoms <button class="how" data-how="atoms" type="button">how?</button></h2>
-        <div id="atoms"></div>
-        <p class="note" id="atomNote"></p>
-        <div class="legend" id="atomLegend"></div>
-      </figure>
+
     
       <figure class="panel">
         <h2>Temperature against time <button class="how" data-how="ttime" type="button">how?</button></h2>
@@ -233,7 +232,7 @@
         <p class="note">Orange: temperature (C). Dashed blue: liquid fraction (right axis). Strip: main phase.</p>
       </figure>
     
-      <figure class="panel">
+      <figure class="panel wide">
         <h2>Phases against temperature <button class="how" data-how="phasesT" type="button">how?</button></h2>
         <canvas id="pt" class="chart" aria-label="Phases against temperature"></canvas>
         <div class="legend" id="ptLegend"></div>

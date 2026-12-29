@@ -91,7 +91,7 @@ export function drawTimeChart(canvas, { samples = [], liquidusC = null, solidusC
   for (const frac of [0, 0.5, 1]) {
     ctx.textAlign = 'left'; ctx.fillText(`${Math.round(frac * 100)}%`, w - pr + 6, py(frac * Tmax) + 4);
   }
-  const stepS = niceStep(tEnd, [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]);
+  const stepS = niceStep(tEnd, [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000]);
   ctx.textAlign = 'center';
   for (let t = 0; t <= tEnd + 1e-9; t += stepS) ctx.fillText(String(Number(t.toFixed(1))), px(t), h - pb + 14);
   ctx.textAlign = 'left';

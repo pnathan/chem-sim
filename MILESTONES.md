@@ -543,3 +543,11 @@ Corrections to earlier statements:
 ### Stopping point, one lab (2026-12-29)
 - Suite: 306 passing, 0 failing, 11 known-failure todos. Browser walk-through (100 g Fe + 1 g C, melt at 1600 C, 30 g cold Cu, hold 900 C, water quench, reheat 700 C): phase lists sum to 100 %, no console errors.
 - Left open: the quenched micrograph is still coarse and noisy (laths barely visible); phase colours and names differ between the list, the microscope legend and the phase chart ("fcc solid solution (second)" in the chart, "copper-rich fcc" in the list); the 390 px layout was not rechecked after the last changes; the first answer for 304 stainless takes about 1.6 s; the atoms view is a drawing of the computed composition, and the earlier molecular dynamics view (src/render/mdView.js) is not connected to the lab.
+
+### Tempering, new microscope, live atoms (2026-12-29)
+Supersedes the open points above on the micrograph, phase names and colours, the 390 px check (copper only) and the atoms view.
+- Atoms panel: live EAM molecular dynamics in a worker (src/atoms), WebAssembly force loop, about 255 steps/s at 1372 Cu atoms (3.7x the previous engine). Melting, freezing, diffusion and Cu-Pb separation are simulated, with the ordered fraction steered to the bench's solid fraction.
+- Drawn or driven, not simulated: carbon dissolving in austenite, the quench shear (box is driven), tempering hops. The carbide crystal structure is not modelled. After full tempering the cell reads c/a about 0.98 where 1 is expected.
+- No atom model: Sn, Zn outside Cu-Zn, Mn, Cr, Si, V, Nb, Bi, Sb; Fe with Pb or Ag (the available potential mixes them). Minor amounts are left out and named; otherwise the panel says so.
+- Tempering: three reactions with activation energies recalled, not confirmed against the paper. Hardness curve anchored to recalled handbook values for 1045 and 4140; held-out 4340 within 4 % at four of five temperatures (+13 % at 205 C); 1080 reads 27 to 55 % high (outside the 0.3 to 0.6 wt% C range, marked as an estimate).
+- Suite: 345 passing, 0 failing, 11 known-failure todos.

@@ -71,6 +71,26 @@ function zoneProducts(pos, parent) {
   return [...out.values()];
 }
 
+// The quench takes the austenite's composition where its kinetics start, which can be below the start temperature: any carbide
+// that equilibrium formed on the way is then in no product. A quench is too fast for that, so the carbon stays in the iron:
+// the products of the austenite share all the charge's carbon that the carried carbides and graphite do not hold.
+const FROM_AUSTENITE = /^(PEARLITE|BAINITE|MARTENSITE|FCC_RETAINED|BCC_FERRITE)$/;
+function balanceCarbon(list, cCharge) {
+  const iron = list.filter((q) => FROM_AUSTENITE.test(q.name) && q.w);
+  const mass = iron.reduce((a, q) => a + q.frac, 0);
+  if (!(mass > 0) || !(cCharge > 0)) return list;
+  const total = list.reduce((a, q) => a + q.frac, 0);
+  const held = list.filter((q) => !iron.includes(q)).reduce((a, q) => a + q.frac * (q.w?.C ?? 0), 0);
+  const c = Math.max(0, (cCharge * total - held) / mass);
+  return list.map((q) => {
+    if (!iron.includes(q)) return q;
+    const w = { ...q.w, C: c, FE: Math.max(0, (q.w.FE ?? 0) + (q.w.C ?? 0) - c) };
+    const mol = Object.fromEntries(Object.entries(w).map(([el, v]) => [el, v / massOf(el)]));
+    const sum = Object.values(mol).reduce((a, b) => a + b, 0) || 1;
+    return { ...q, w, x: Object.fromEntries(Object.entries(mol).map(([el, v]) => [el, v / sum])) };
+  });
+}
+
 export const COUPLING = 0.6;
 export const EMISSIVITY = 0.3;
 export const T_WALL_K = 298.15;
@@ -297,7 +317,8 @@ export function createCharge({ elementEnthalpy } = {}) {
     const solid = curve.phasesAt(T0).filter((p) => !isLiquidName(p.name) && p.frac > 1e-9).sort((a, b) => b.frac - a.frac)[0];
     const parent = solid ?? curve.phasesAt(T0)[0] ?? { x: {}, w: {} };
     const zones = {};
-    for (const pos of res.positions ?? []) zones[pos.name] = zoneProducts(pos, parent);
+    const now = composition(), carbon = (now.wt.FE ?? 0) >= 50 ? (now.wt.C ?? 0) / 100 : 0;
+    for (const pos of res.positions ?? []) zones[pos.name] = balanceCarbon(zoneProducts(pos, parent), carbon);
     const areaPhases = new Map();
     for (const [zone, list] of Object.entries(zones)) {
       const a = ZONE_AREA[zone] ?? 0;
@@ -328,7 +349,7 @@ export function createCharge({ elementEnthalpy } = {}) {
     temperers = null;
     tempLogged = { 1: false, 2: false, 3: false };
     hvFloor = null;
-    frozen = { ...res, bathK, threshold, zones, phases, steel, aeK: aeKPath, vrKph: coolingRateAt700(res.t, res.mid) };
+    frozen = { ...res, bathK, threshold, zones, phases, steel, aeK: aeKPath, vrKph: coolingRateAt700(res.t, res.mid), wq: w };
     let tail;
     if (tempers) {
       temperers = {
@@ -396,7 +417,7 @@ export function createCharge({ elementEnthalpy } = {}) {
     const TK = T();
     if (frozen) {
       const P = temperers ? temperers.phases.P : 0;
-      const r0 = vickers({ products: frozen.phases, w: austeniteWt(frozen.phases) ?? comp.wt, P, vrKph: frozen.vrKph });
+      const r0 = vickers({ products: frozen.phases, w: frozen.wq ?? comp.wt, P, vrKph: frozen.vrKph });
       if (r0.HV == null) return { HV: null, HRC: null, valid: r0.valid, note: r0.note };
       if (hvFloor == null || r0.HV < hvFloor) hvFloor = r0.HV;
       const HV = hvFloor;
