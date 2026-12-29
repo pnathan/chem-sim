@@ -17,8 +17,8 @@ export const MD_REGISTRY = {
 };
 export const MD_NOT_OFFERED = {
   Pt: 'Zhou potential melts about 25 % low (LAMMPS coexistence: solid at 0.70 x, liquid at 0.82 x the measured 2041 K)',
-  Mo: 'melting not determined: in LAMMPS the Zhou crystal survived to 1.30 x the measured 2896 K and was liquid at 1.50 x, but the hot half of the slab did not melt in the preparation stage, so those runs only bound Tm from above',
-  W: 'melting not determined (same problem as Mo; Zhou bound from above 1.5 x of 3695 K; the Han 2003 W EAM also survived to 1.45 x with the same preparation problem)',
+  Mo: 'melting not determined: the common-neighbour crystal count used in the LAMMPS runs is unreliable in bcc metals at these temperatures (see MILESTONES.md)',
+  W: 'melting not determined (same problem as Mo; see MILESTONES.md)',
   Mg: 'hcp: the engine builds fcc and bcc only; the Zhou potential melts about 27 % low (LAMMPS: solid to 640 K, liquid at 700 K vs 923 K)',
   Ti: 'hcp: engine builds fcc and bcc only; Zhou potential melts about 16 % low (LAMMPS: solid at 0.78 x, liquid at 0.90 x of 1941 K; the hcp-only structure count cannot tell melting from the alpha-beta transformation, so treat as uncertain)',
   Co: 'hcp: engine builds fcc and bcc only; Zhou potential melts about 4 % low (LAMMPS: solid at 0.90 x, liquid at 1.02 x of 1768 K): the only hcp model inside +/-10 %',
