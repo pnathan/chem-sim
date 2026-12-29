@@ -19,7 +19,7 @@
   .warn{color:#f0c27a} .muted{color:var(--muted)}
 </style></head>
 <body>
-<header><h1>Metal bench</h1><a href="./index.html">Fe-C furnace</a><a href="./alloys.html">Alloy lab</a>
+<header><h1>Metal bench</h1><a href="./index.html">Fe-C furnace</a><a href="./alloys.html">Alloy lab</a><a href="./bench.html#quench" id="quenchLink">Quench a steel bar</a>
 <span class="note">Each material shows what is checked and what is recalled. A measured cooling curve is not yet available for any of them.</span></header>
 <main>
 <aside>
@@ -63,7 +63,7 @@
     <div><h2>Atoms</h2><canvas id="atoms" style="height:240px"></canvas><p class="muted" id="atomNote"></p></div>
     <div id="martwrap" style="display:none;grid-column:1 / span 2"><h2>Iron with carbon: relaxed cell from the atoms (Fe-C EAM)</h2><canvas id="mart" style="height:260px"></canvas><p class="muted" id="martNote"></p></div>
     <div id="kinwrap" style="display:none;grid-column:1 / span 2"><h2>Cooling path: measured transformation kinetics (eutectoid steel only)</h2><p id="kinNote" class="muted"></p></div>
-    <div id="quenchwrap" style="display:none;grid-column:1 / span 2"><h2>Quench a steel bar (heat conduction + quenchant)</h2>
+    <div id="quenchwrap" style="display:none;grid-column:1 / span 2" tabindex="-1"><h2>Quench a steel bar (heat conduction + quenchant)</h2>
       <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:8px">
         <label>Quenchant <select id="qMedium"></select></label>
         <label>Bar diameter <output id="qDiaOut">25 mm</output> <input id="qDia" type="range" min="6" max="100" step="1" value="25"></label>
@@ -71,7 +71,7 @@
         <button id="qGo">Quench</button>
       </div>
       <canvas id="qChart" style="height:260px"></canvas><p class="muted" id="qNote"></p></div>
-    <div id="mdwrap" style="display:none;grid-column:1 / span 2"><h2>Molecular dynamics (Morse pair potential)</h2><canvas id="md" style="height:260px"></canvas><p class="muted" id="mdNote"></p></div>
+    <div id="mdwrap" style="display:none;grid-column:1 / span 2"><h2>Molecule view (molecular dynamics; the potential is named under the picture)</h2><canvas id="md" style="height:260px"></canvas><p class="muted" id="mdNote"></p></div>
     <div><h2>Grains (Potts model)</h2><canvas id="micro" style="height:240px;image-rendering:pixelated"></canvas><label>Impurity drag on boundaries <output id="dragOut">3e-6</output> x ideal pure metal <input id="drag" type="range" min="-7" max="0" step="0.1" value="-5.52"></label><p class="muted" id="microNote"></p></div>
   </div>
   <p class="muted">Cooling curve from the bench model. A flat stretch at a metal's melting point, or at a eutectic, is the arrest where latent heat is absorbed or released at constant temperature.</p>

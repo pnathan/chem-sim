@@ -284,6 +284,10 @@ $('qGo').addEventListener('click', () => {
 
 $('drag').addEventListener('input', () => { const d = 10 ** Number($('drag').value); micro.setDrag(d); $('dragOut').textContent = d.toExponential(0); });
 sel.addEventListener('change', load);
+// Deep link: bench.html#quench selects the Fe-C bench (the quench panel appears only for steel) and scrolls to the panel.
+function openQuench() { if (sel.value !== 'Fe-C') { sel.value = 'Fe-C'; load(); } requestAnimationFrame(() => { const w = $('quenchwrap'); w.scrollIntoView({ behavior: 'smooth', block: 'start' }); }); }
+if (location.hash === '#quench') setTimeout(openQuench, 0);
+$('quenchLink').addEventListener('click', () => { setTimeout(openQuench, 0); });
 $('x').addEventListener('input', () => { $('xOut').textContent = `${Number($('x').value).toFixed(1)} ${cur.unit}`; });
 $('p').addEventListener('input', () => { $('pOut').textContent = `${Number($('p').value).toFixed(2)} kW`; });
 $('s').addEventListener('input', () => { $('sOut').textContent = `${$('s').value} s/s`; });
