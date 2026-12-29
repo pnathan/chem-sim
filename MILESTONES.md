@@ -489,3 +489,65 @@ Reference values for Cp and the heat of fusion are the NIST-JANAF numbers parsed
 - Pt, Lee-Shim-Baskes 2003 MEAM (rc 4.5 A; 1000-atom slab, 60 ps, energy-based liquid fraction): a = 3.917 A (3.92), E = -5.770 eV (cohesive 5.84, -1 %). Coexistence: crystal at 0.85, 0.95 and 1.05 x the measured 2041 K, stationary mixture (liquid fraction 0.37-0.48 for 50 ps) at 1.15 x = 2347 K: Tm_model about 1.15 x (+15 %, range +8 to +15 %): OUTSIDE the target (the Zhou and Foiles Pt were about -26 % and -28 %). Volume change on melting 5.7-8.8 % (measured about 6.6 %?, recalled), latent-heat proxy 263-342 meV/atom (measured 22 kJ/mol = 228 meV).
 - Zn, Jang-Kim-Lee 2018 MEAM: the hcp lattice relaxes to a = 2.778 A (measured 2.665, +4 %) and c/a = 1.619 (measured 1.856, -13 %), E = -1.09 eV (measured cohesive 1.35, -19 %; the file's Ec is 1.09): the hcp Zn is not reproduced in this LAMMPS run (the potential may rely on a different reference or an orientation I did not set up); NOT usable, no melting test run.
 - No metal gained a validated molecule model from these two. Pt is now +15 % at best (MEAM), -26 to -28 % (EAM).
+
+### UI discoverability fix (2026-12-29)
+- The quench model was on the Fe-C bench only (the panel appears when material Fe-C is chosen, at the bottom of the page) and the furnace page had no link to it: a user looking at the steel furnace saw no quench model. Added a 'Quench a steel bar' link to both pages (bench.html#quench), which selects Fe-C and scrolls to the panel on load; corrected a stale 'Morse pair potential' heading over the molecule view. Browser-checked: deep link opens the panel and a quench runs.
+
+## One lab, one bench (2026-12-29)
+
+Change (see docs/ONE_LAB.md):
+- `index.html` is now the lab (the same page as `lab.html`). `lab.html`, `bench.html`, `alloys.html` and `solder.html` are redirects to `./index.html`; `bench.html#quench` forwards its hash, so the quench button is reached. Checked in Chromium: each address lands on `index.html` with no console errors.
+- The Pages workflow also publishes `lab.html`.
+- Deleted (nothing imports them; checked by grep over src, tests, scripts, ts and the HTML): `src/main.js`, `src/benchPage.js`, `src/alloyPage.js`, `src/solderPage.js`, and the render modules `atomsView.js`, `bench.js`, `colonyView.js`, `microView.js`, `phaseDiagram.js`, `systemDiagram.js`, `quenchChart.js`, `martensiteView.js`, `pottsView.js`.
+- Kept: `src/render/color.js` (the lab uses it) and `src/render/mdView.js`, which is now unused by the lab and is listed as unused. `src/model/nucleation.js` is imported by nothing; it is kept as a model module and is also listed as unused.
+- `npm test` now also runs `tests/equilibrium.test.mjs`, `newton`, `path`, `labCharge` and `labQuench`. Result (final run): 315 tests, 304 passing, 0 failing, 11 known-failure todos (before: 233 passing, 0 failing, 11 todos); about 38 s wall clock including the TypeScript build. An earlier run in the same session gave 312 tests and 301 passing; the difference is not explained yet, and `tests/path.test.mjs` was being edited by another worker.
+- Bench scene: the two liquid layers used the same orange and looked alike. They now differ in base colour (the metal colour of the richest element, mixed with the temperature glow), in gloss (the lower, denser layer is duller), in glow, and by a bright seam line at the interface. Checked with 100 g Fe + 100 g Pb heated to 1700 C: two layers, labelled "lead-rich liquid (21%)" and "iron-rich liquid (79%)", no console errors. Until the lab passes each layer's wt% (`w`) to `benchScene.js`, the layers use fixed fallback hues (`src/lab/labPage.js` line 626 builds the liquids without it).
+
+Validation numbers:
+- Generated Gibbs energies against pycalphad: 69 of 69 reference points agree within 5 J/mol (`tests/equilibrium.test.mjs`, reference fixture `tests/fixtures/thermo_reference.json`).
+- Random mixtures: 40 seeded random compositions (2 to 5 elements, 800 to 1900 K, seed 20260429) all converged, checked with the solver's own convergence flag. This is not an independent check of the answer.
+- Miedema estimate against 118 assessed pairs (`scripts/calphad/miedema_check.json`, at 1800 K): mean absolute error 7.2 kJ/mol (5.8 kJ/mol without the 14 pairs that contain carbon, 104 pairs); sign right in 89 % (103 of 116 pairs with a sign to compare). Worst pairs include C-Ti, Cu-Nb, C-Cu, Al-Ni, Ni-Si.
+
+Quench table (from `tests/labQuench.test.mjs`, water, still bath; start from the melt at the listed temperature or from 850 C solid; surface and centre martensite in %):
+
+| Alloy | Start | T0 C | d mm | Products | Surface mart % | Centre mart % |
+|---|---|---|---|---|---|---|
+| 1045 | melt | 1548 | 10 | ferrite 3, pearlite 3, bainite 6, martensite 85, retained austenite 3 | 85 | 58 |
+| 1045 | melt | 1548 | 30 | ferrite 27, pearlite 28, bainite 45 | 0 | 0 |
+| 1045 | solid | 850 | 10 | as melt, 10 mm | 85 | 58 |
+| 1045 | solid | 850 | 30 | ferrite 27, pearlite 27, bainite 46 | 0 | 0 |
+| 1080 | melt | 1523 | 10 | martensite 85, retained austenite 13, pearlite 1, bainite 1 | 85 | 82 |
+| 1080 | melt | 1523 | 30 | ferrite 4, pearlite 27, bainite 43, martensite 22, retained austenite 4 | 22 | 0 |
+| 1080 | solid | 850 | 10 | as melt, 10 mm | 85 | 82 |
+| 1080 | solid | 850 | 30 | ferrite 4, pearlite 26, bainite 42, martensite 24, retained austenite 4 | 24 | 0 |
+| 4140 | melt | 1547 | 10 | martensite 96, retained austenite 4 | 96 | 96 |
+| 4140 | melt | 1547 | 30 | martensite 96, retained austenite 4 | 96 | 80 |
+| 4140 | solid | 850 | 10 | martensite 96, retained austenite 4 | 96 | 96 |
+| 4140 | solid | 850 | 30 | martensite 96, retained austenite 4 | 96 | 80 |
+| 304 | melt | 1491 | 10 | retained austenite 100 | 0 | 0 |
+| 304 | melt | 1491 | 30 | retained austenite 100 | 0 | 0 |
+| 304 | solid | 850 | 10 | retained austenite 99, M23C6 1 | 0 | 0 |
+| 304 | solid | 850 | 30 | retained austenite 99, M23C6 1 | 0 | 0 |
+| 410 | melt | 1554 | 10 | martensite 97, retained austenite 3 | 97 | 97 |
+| 410 | melt | 1554 | 30 | martensite 96, retained austenite 4 | 96 | 96 |
+| 410 | solid | 850 | 10 | martensite 95, retained austenite 3, M23C6 2 | 95 | 95 |
+| 410 | solid | 850 | 30 | martensite 95, retained austenite 3, M23C6 2 | 95 | 95 |
+
+The 1045 and 1080 kinetics (Kirkaldy-Venugopalan) are for Fe-rich austenite and are inside their validity limits (C at most 1.0 wt%, alloy total at most 5 wt%). 304 and 410 are above the 5 wt% limit in the austenite, so their KV products are suppressed and the Andrews and Eichelman-Hull values are used for the martensite start; the test checks that a warning is shown.
+
+Corrections to earlier statements:
+1. Grain growth (2026-12-28, "APPLIED" entry above): the default drag factor 3e-6 was said to double a 10 um grain's area in about 10 minutes at 1000 K. That is wrong: at 3e-6 it takes about 30 s. About 10 minutes needs about 1.5e-7. The drag slider lived in `src/render/pottsView.js`, which is now deleted; the lab's microscope does not use a drag factor.
+2. Water curve: the water quench curve was described as "our measured" data. It is not ours. It is read by eye from Hasan et al. 2011 (Cambridge, J. Mater. Sci.), Fig. 3b, to about +/-15 %; the 20 C end and the values above 800 C are assumed (`src/model/quench.js`).
+3. Cobalt atom view: a view drew 512 of 784 atoms of the cobalt cell. That was wrong, since a view must show the whole cell it claims to show. The text with that count is not in the repository now (it was in the removed page code or in the earlier text), so this entry records the withdrawal. The lab's atoms view shows a lattice with the computed composition and is not a molecular dynamics run.
+
+### Stopping point, one lab (2026-12-29)
+- Suite: 306 passing, 0 failing, 11 known-failure todos. Browser walk-through (100 g Fe + 1 g C, melt at 1600 C, 30 g cold Cu, hold 900 C, water quench, reheat 700 C): phase lists sum to 100 %, no console errors.
+- Left open: the quenched micrograph is still coarse and noisy (laths barely visible); phase colours and names differ between the list, the microscope legend and the phase chart ("fcc solid solution (second)" in the chart, "copper-rich fcc" in the list); the 390 px layout was not rechecked after the last changes; the first answer for 304 stainless takes about 1.6 s; the atoms view is a drawing of the computed composition, and the earlier molecular dynamics view (src/render/mdView.js) is not connected to the lab.
+
+### Tempering, new microscope, live atoms (2026-12-29)
+Supersedes the open points above on the micrograph, phase names and colours, the 390 px check (copper only) and the atoms view.
+- Atoms panel: live EAM molecular dynamics in a worker (src/atoms), WebAssembly force loop, about 255 steps/s at 1372 Cu atoms (3.7x the previous engine). Melting, freezing, diffusion and Cu-Pb separation are simulated, with the ordered fraction steered to the bench's solid fraction.
+- Drawn or driven, not simulated: carbon dissolving in austenite, the quench shear (box is driven), tempering hops. The carbide crystal structure is not modelled. After full tempering the cell reads c/a about 0.98 where 1 is expected.
+- No atom model: Sn, Zn outside Cu-Zn, Mn, Cr, Si, V, Nb, Bi, Sb; Fe with Pb or Ag (the available potential mixes them). Minor amounts are left out and named; otherwise the panel says so.
+- Tempering: three reactions with activation energies recalled, not confirmed against the paper. Hardness curve anchored to recalled handbook values for 1045 and 4140; held-out 4340 within 4 % at four of five temperatures (+13 % at 205 C); 1080 reads 27 to 55 % high (outside the 0.3 to 0.6 wt% C range, marked as an estimate).
+- Suite: 345 passing, 0 failing, 11 known-failure todos.
